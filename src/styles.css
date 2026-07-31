@@ -44,6 +44,8 @@
   --support-button-bg: rgba(31, 31, 31, 0.62);
   --support-button-border: #333333;
   --support-button-text: #ffffff;
+  --mobile-card-bg: #111424;
+  --mobile-card-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
 }
 
 :root[data-theme='light'] {
@@ -93,6 +95,8 @@
   --support-button-bg: rgba(255, 255, 255, 0.74);
   --support-button-border: rgba(186, 215, 244, 0.88);
   --support-button-text: #0f172a;
+  --mobile-card-bg: #ffffff;
+  --mobile-card-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
 }
 
 * {
@@ -110,6 +114,12 @@ body,
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+}
+
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100%;
 }
 
 body {
@@ -618,7 +628,7 @@ a {
 .demo-profile-card {
   display: grid;
   place-items: center;
-  width: clamp(8rem, 18vw, 10.5rem);
+  width: clamp(11rem, 25vw, 14.5rem);
   aspect-ratio: 1;
   margin-bottom: 1.5rem;
   border-radius: 999px;
@@ -2756,7 +2766,16 @@ a {
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Disable GPU-heavy real-time backdrop blur compositing on mobile */
+  .mini-navbar-wrap {
+    position: fixed !important;
+    top: 0.75rem !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: calc(100% - 1.5rem) !important;
+    z-index: 1000 !important;
+  }
+
+  /* Disable GPU-heavy real-time backdrop blur compositing on mobile with theme-aware fallback */
   .mini-navbar,
   .mini-navbar-bg,
   .about-card,
@@ -2765,14 +2784,22 @@ a {
   .project-card,
   .edu-card,
   .cert-card,
+  .home-cert-card,
   .contact-card,
+  .contact-form-card,
   .portfolio-footer,
   .nav-dropdown,
+  .mobile-menu {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--mobile-card-bg) !important;
+    box-shadow: var(--mobile-card-shadow) !important;
+  }
+
   .cert-modal-backdrop {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    background: #111424 !important;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+    background: rgba(0, 0, 0, 0.85) !important;
   }
 
   /* Hide expensive large blur filters on mobile */
@@ -2791,6 +2818,123 @@ a {
   .demo-main,
   section {
     -webkit-overflow-scrolling: touch;
-    transform: translateZ(0);
   }
+}
+
+@media (max-width: 480px) {
+  .mini-navbar-wrap {
+    position: fixed !important;
+    top: 0.5rem !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: calc(100% - 1rem) !important;
+    z-index: 1000 !important;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   LIGHT THEME OPTIMIZATIONS & COMPONENT OVERRIDES
+══════════════════════════════════════════════════════════════ */
+[data-theme='light'] .hamburger-btn {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(203, 213, 225, 0.8);
+}
+
+[data-theme='light'] .hamburger-bar {
+  background: var(--page-text);
+}
+
+[data-theme='light'] .brand-mark {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(168, 85, 247, 0.1));
+  border-color: rgba(99, 102, 241, 0.25);
+  color: #4f46e5;
+}
+
+[data-theme='light'] .mobile-menu {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(203, 213, 225, 0.8);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme='light'] .mobile-nav-link {
+  color: #475569;
+}
+
+[data-theme='light'] .mobile-nav-link:hover,
+[data-theme='light'] .mobile-nav-link:focus-visible {
+  background: rgba(226, 239, 255, 0.9);
+  color: #0f172a;
+}
+
+[data-theme='light'] .mobile-nav-link--more {
+  color: #64748b;
+}
+
+[data-theme='light'] .mobile-menu-divider {
+  background: rgba(203, 213, 225, 0.6);
+}
+
+[data-theme='light'] .portfolio-footer {
+  border-top-color: rgba(203, 213, 225, 0.8);
+  background: linear-gradient(180deg, transparent, rgba(99, 102, 241, 0.03));
+}
+
+[data-theme='light'] .footer-brand-mark {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(168, 85, 247, 0.1));
+  border-color: rgba(99, 102, 241, 0.25);
+  color: #4f46e5;
+}
+
+[data-theme='light'] .footer-social-link {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(203, 213, 225, 0.8);
+  color: #475569;
+}
+
+[data-theme='light'] .footer-social-link:hover {
+  background: rgba(99, 102, 241, 0.15);
+  border-color: rgba(99, 102, 241, 0.4);
+  color: #4f46e5;
+}
+
+[data-theme='light'] .experience-period {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(203, 213, 225, 0.8);
+  color: #475569;
+}
+
+[data-theme='light'] .edu-score {
+  background: rgba(99, 102, 241, 0.08);
+  border-color: rgba(99, 102, 241, 0.25);
+  color: #4f46e5;
+}
+
+[data-theme='light'] .project-no-link {
+  color: #64748b;
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(203, 213, 225, 0.6);
+}
+
+[data-theme='light'] .certs-action-banner {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(168, 85, 247, 0.05));
+  border-color: rgba(99, 102, 241, 0.25);
+}
+
+[data-theme='light'] .certs-banner-text h3 {
+  color: #0f172a;
+}
+
+[data-theme='light'] .certs-banner-text p {
+  color: #475569;
+}
+
+[data-theme='light'] .home-cert-card,
+[data-theme='light'] .cert-card {
+  border-color: rgba(203, 213, 225, 0.8);
+  background: var(--glass-background);
+}
+
+[data-theme='light'] .contact-form-card {
+  background: var(--glass-background);
+  border-color: rgba(203, 213, 225, 0.8);
 }
