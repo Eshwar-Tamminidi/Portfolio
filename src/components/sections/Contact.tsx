@@ -119,7 +119,7 @@ export function Contact() {
                 name="from"
                 type="text"
                 className="contact-input"
-                placeholder="John Doe"
+                placeholder="Ram"
                 value={form.from}
                 onChange={handleChange}
                 required
@@ -132,7 +132,7 @@ export function Contact() {
                 name="from_email"
                 type="email"
                 className="contact-input"
-                placeholder="john@example.com"
+                placeholder="ram@example.com"
                 value={form.from_email}
                 onChange={handleChange}
                 required

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface Particle {
   x: number;
@@ -20,8 +20,13 @@ interface Particle {
 
 export default function ParticleEffectForHero() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
+    const checkMobile = window.innerWidth <= 768 || window.matchMedia('(pointer: coarse)').matches;
+    setIsMobile(checkMobile);
+    if (checkMobile) return;
+
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -56,8 +61,11 @@ export default function ParticleEffectForHero() {
 
     window.addEventListener('resize', handleResize);
 
+    const isMobile = window.innerWidth <= 768 || window.matchMedia('(pointer: coarse)').matches;
+
     // Pointer event handlers
     const handlePointerMove = (e: PointerEvent) => {
+      if (isMobile) return;
       mouse.targetX = e.clientX;
       mouse.targetY = e.clientY;
       mouse.active = true;
@@ -68,6 +76,7 @@ export default function ParticleEffectForHero() {
     };
 
     const handlePointerDown = (e: PointerEvent) => {
+      if (isMobile) return;
       mouse.down = true;
       shockwaves.push({
         x: e.clientX,
@@ -82,14 +91,16 @@ export default function ParticleEffectForHero() {
       mouse.down = false;
     };
 
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerleave', handlePointerLeave);
-    window.addEventListener('pointerdown', handlePointerDown);
-    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('pointerleave', handlePointerLeave, { passive: true });
+    window.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    window.addEventListener('pointerup', handlePointerUp, { passive: true });
 
     // Particle collection & colors
     let particles: Particle[] = [];
-    const NUM_PARTICLES = Math.min(650, Math.floor((width * height) / 2200));
+    const NUM_PARTICLES = isMobile
+      ? Math.min(120, Math.floor((width * height) / 4500))
+      : Math.min(650, Math.floor((width * height) / 2200));
     const NUM_ARMS = 4;
     const GALAXY_RADIUS = Math.min(width, height) * 0.45;
 
@@ -154,13 +165,36 @@ export default function ParticleEffectForHero() {
 
     initGalaxy();
 
+    let isVisible = true;
+
+    // IntersectionObserver to pause RAF when canvas is offscreen
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        isVisible = entry.isIntersecting;
+        if (isVisible && !animationFrameId) {
+          render();
+        } else if (!isVisible && animationFrameId) {
+          cancelAnimationFrame(animationFrameId);
+          animationFrameId = 0;
+        }
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(canvas);
+
     // Render Loop
     function render() {
-      if (!ctx) return;
+      if (!ctx || !isVisible) {
+        animationFrameId = 0;
+        return;
+      }
 
       // Smooth lerp for mouse position
-      mouse.x += (mouse.targetX - mouse.x) * 0.08;
-      mouse.y += (mouse.targetY - mouse.y) * 0.08;
+      if (mouse.active) {
+        mouse.x += (mouse.targetX - mouse.x) * 0.08;
+        mouse.y += (mouse.targetY - mouse.y) * 0.08;
+      }
 
       ctx.clearRect(0, 0, width, height);
 
@@ -179,7 +213,7 @@ export default function ParticleEffectForHero() {
       ctx.fillRect(0, 0, width, height);
 
       // Interactive Cursor Gravitational Glow
-      if (mouse.active) {
+      if (mouse.active && !isMobile) {
         const mouseGrad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, mouse.radius * 1.5);
         mouseGrad.addColorStop(0, 'rgba(168, 85, 247, 0.28)');
         mouseGrad.addColorStop(0.4, 'rgba(99, 102, 241, 0.14)');
@@ -218,20 +252,22 @@ export default function ParticleEffectForHero() {
         const targetY = centerY + Math.sin(p.angle) * p.radius;
 
         // Mouse Gravitational Swirl Physics
-        const dx = mouse.x - p.x;
-        const dy = mouse.y - p.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (mouse.active && !isMobile) {
+          const dx = mouse.x - p.x;
+          const dy = mouse.y - p.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
 
-        if (dist < mouse.radius && mouse.active) {
-          const force = 1 - dist / mouse.radius;
-          const angleToMouse = Math.atan2(dy, dx);
-          const swirlAngle = angleToMouse + Math.PI / 2;
+          if (dist < mouse.radius) {
+            const force = 1 - dist / mouse.radius;
+            const angleToMouse = Math.atan2(dy, dx);
+            const swirlAngle = angleToMouse + Math.PI / 2;
 
-          p.vx += Math.cos(swirlAngle) * force * 1.2 - (dx / dist) * force * 0.6;
-          p.vy += Math.sin(swirlAngle) * force * 1.2 - (dy / dist) * force * 0.6;
-          p.alpha = Math.min(1, p.baseAlpha + force * 0.4);
-        } else {
-          p.alpha += (p.baseAlpha - p.alpha) * 0.05;
+            p.vx += Math.cos(swirlAngle) * force * 1.2 - (dx / dist) * force * 0.6;
+            p.vy += Math.sin(swirlAngle) * force * 1.2 - (dy / dist) * force * 0.6;
+            p.alpha = Math.min(1, p.baseAlpha + force * 0.4);
+          } else {
+            p.alpha += (p.baseAlpha - p.alpha) * 0.05;
+          }
         }
 
         // Apply velocities with damping
@@ -250,28 +286,37 @@ export default function ParticleEffectForHero() {
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.globalAlpha = currentAlpha;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = p.size > 1.8 ? 10 : 4;
+        if (!isMobile) {
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = p.size > 1.8 ? 8 : 2;
+        }
         ctx.fill();
         ctx.globalAlpha = 1;
-        ctx.shadowBlur = 0;
+        if (!isMobile) {
+          ctx.shadowBlur = 0;
+        }
 
         // Connect nearby particles in mouse vicinity for constellation effect
-        if (mouse.active && dist < 120 && i % 4 === 0) {
-          for (let j = i + 1; j < particles.length; j += 6) {
-            const p2 = particles[j];
-            const pdx = p.x - p2.x;
-            const pdy = p.y - p2.y;
-            const pdist = Math.sqrt(pdx * pdx + pdy * pdy);
-            if (pdist < 70) {
-              ctx.beginPath();
-              ctx.moveTo(p.x, p.y);
-              ctx.lineTo(p2.x, p2.y);
-              ctx.strokeStyle = p.color;
-              ctx.globalAlpha = (1 - pdist / 70) * 0.25 * currentAlpha;
-              ctx.lineWidth = 0.8;
-              ctx.stroke();
-              ctx.globalAlpha = 1;
+        if (mouse.active && !isMobile && i % 4 === 0) {
+          const dx = mouse.x - p.x;
+          const dy = mouse.y - p.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 120) {
+            for (let j = i + 1; j < particles.length; j += 6) {
+              const p2 = particles[j];
+              const pdx = p.x - p2.x;
+              const pdy = p.y - p2.y;
+              const pdist = Math.sqrt(pdx * pdx + pdy * pdy);
+              if (pdist < 70) {
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.strokeStyle = p.color;
+                ctx.globalAlpha = (1 - pdist / 70) * 0.25 * currentAlpha;
+                ctx.lineWidth = 0.8;
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+              }
             }
           }
         }
@@ -283,14 +328,27 @@ export default function ParticleEffectForHero() {
     render();
 
     return () => {
+      observer.disconnect();
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerleave', handlePointerLeave);
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointerup', handlePointerUp);
-      cancelAnimationFrame(animationFrameId);
     };
   }, []);
+
+  if (isMobile) {
+    return (
+      <div
+        className="galaxy-canvas-container"
+        aria-hidden="true"
+        style={{
+          background: 'radial-gradient(ellipse at 50% 25%, rgba(99, 102, 241, 0.16) 0%, rgba(168, 85, 247, 0.08) 45%, transparent 70%)',
+        }}
+      />
+    );
+  }
 
   return (
     <div className="galaxy-canvas-container" aria-hidden="true">

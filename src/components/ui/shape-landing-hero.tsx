@@ -22,25 +22,31 @@ function ElegantShape({
   floatDuration = 10,
   floatY = 18,
 }: ElegantShapeProps) {
+  const isMobile = typeof window !== 'undefined' && (window.innerWidth <= 768 || window.matchMedia('(pointer: coarse)').matches);
+
   return (
     <motion.div
       initial={{ opacity: 0, y: -120, rotate: rotate - 14 }}
       animate={{ opacity: 1, y: 0, rotate }}
       transition={{
-        duration: 2.6,
-        delay,
+        duration: isMobile ? 0.8 : 2.6,
+        delay: isMobile ? delay * 0.5 : delay,
         ease: [0.23, 0.86, 0.39, 0.96],
         opacity: { duration: 1.4 },
       }}
       style={{ position: "absolute", ...style }}
     >
       <motion.div
-        animate={{ y: [0, floatY, 0] }}
-        transition={{
-          duration: floatDuration,
-          repeat: Infinity,
-          ease: "easeInOut",
-        }}
+        animate={isMobile ? {} : { y: [0, floatY, 0] }}
+        transition={
+          isMobile
+            ? {}
+            : {
+                duration: floatDuration,
+                repeat: Infinity,
+                ease: "easeInOut",
+              }
+        }
         style={{
           width,
           height,
@@ -48,7 +54,7 @@ function ElegantShape({
           background: gradient,
           border: "1px solid rgba(255,255,255,0.10)",
           transform: `rotate(${rotate}deg)`,
-          boxShadow: "0 0 80px rgba(99,102,241,0.07)",
+          boxShadow: isMobile ? "none" : "0 0 80px rgba(99,102,241,0.07)",
         }}
       />
     </motion.div>

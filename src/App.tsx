@@ -42,21 +42,42 @@ function MainPage({
   const [profileImageError, setProfileImageError] = useState(false);
 
   useEffect(() => {
+    const isMobileOrTouch = window.innerWidth <= 768 || window.matchMedia('(pointer: coarse)').matches;
+    if (isMobileOrTouch) {
+      document.documentElement.style.setProperty('--cursor-x', `${window.innerWidth / 2}px`);
+      document.documentElement.style.setProperty('--cursor-y', `${window.innerHeight / 2}px`);
+      document.documentElement.style.setProperty('--cursor-percent-x', `50%`);
+      document.documentElement.style.setProperty('--cursor-percent-y', `50%`);
+      document.documentElement.style.setProperty('--cursor-offset-x', `0px`);
+      document.documentElement.style.setProperty('--cursor-offset-y', `0px`);
+      document.documentElement.style.setProperty('--robot-tilt-x', `0`);
+      document.documentElement.style.setProperty('--robot-tilt-y', `0`);
+      document.documentElement.style.setProperty('--robot-shift-x', `0px`);
+      document.documentElement.style.setProperty('--robot-shift-y', `0px`);
+      return;
+    }
+
     let frameId = 0;
     let targetX = window.innerWidth / 2;
     let targetY = window.innerHeight / 2;
     let currentX = targetX;
     let currentY = targetY;
+    let isRunning = false;
 
     const update = () => {
-      currentX += (targetX - currentX) * 0.12;
-      currentY += (targetY - currentY) * 0.12;
+      const dx = targetX - currentX;
+      const dy = targetY - currentY;
+
+      currentX += dx * 0.12;
+      currentY += dy * 0.12;
+
       const vw = Math.max(window.innerWidth, 1);
       const vh = Math.max(window.innerHeight, 1);
       const nx = currentX / vw;
       const ny = currentY / vh;
       const ox = (nx - 0.5) * 24;
       const oy = (ny - 0.5) * 24;
+
       document.documentElement.style.setProperty('--cursor-x', `${currentX}px`);
       document.documentElement.style.setProperty('--cursor-y', `${currentY}px`);
       document.documentElement.style.setProperty('--cursor-percent-x', `${nx * 100}%`);
@@ -67,15 +88,35 @@ function MainPage({
       document.documentElement.style.setProperty('--robot-tilt-y', `${(0.5 - ny) * 14}`);
       document.documentElement.style.setProperty('--robot-shift-x', `${ox * 0.35}px`);
       document.documentElement.style.setProperty('--robot-shift-y', `${oy * 0.35}px`);
-      frameId = requestAnimationFrame(update);
+
+      if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
+        frameId = requestAnimationFrame(update);
+      } else {
+        isRunning = false;
+      }
     };
 
-    const onMove = (e: PointerEvent) => { targetX = e.clientX; targetY = e.clientY; };
-    const onLeave = () => { targetX = window.innerWidth / 2; targetY = window.innerHeight / 2; };
+    const startUpdate = () => {
+      if (!isRunning) {
+        isRunning = true;
+        frameId = requestAnimationFrame(update);
+      }
+    };
 
-    update();
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerleave', onLeave);
+    const onMove = (e: PointerEvent) => {
+      targetX = e.clientX;
+      targetY = e.clientY;
+      startUpdate();
+    };
+
+    const onLeave = () => {
+      targetX = window.innerWidth / 2;
+      targetY = window.innerHeight / 2;
+      startUpdate();
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerleave', onLeave, { passive: true });
     return () => {
       cancelAnimationFrame(frameId);
       window.removeEventListener('pointermove', onMove);

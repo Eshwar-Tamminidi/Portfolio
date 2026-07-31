@@ -2747,3 +2747,50 @@ a {
     justify-content: center;
   }
 }
+
+/* ══════════════════════════════════════════════════════════════
+   MOBILE PERFORMANCE & ULTRA-SMOOTH SCROLLING OVERRIDES
+══════════════════════════════════════════════════════════════ */
+@media (max-width: 768px) {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Disable GPU-heavy real-time backdrop blur compositing on mobile */
+  .mini-navbar,
+  .mini-navbar-bg,
+  .about-card,
+  .skill-card,
+  .experience-card,
+  .project-card,
+  .edu-card,
+  .cert-card,
+  .contact-card,
+  .portfolio-footer,
+  .nav-dropdown,
+  .cert-modal-backdrop {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: #111424 !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+  }
+
+  /* Hide expensive large blur filters on mobile */
+  .about-spotlight,
+  [style*="filter: blur"],
+  [style*="filter:blur"] {
+    filter: none !important;
+    opacity: 0.15 !important;
+  }
+
+  .galaxy-canvas-container {
+    contain: strict;
+  }
+
+  .demo-page,
+  .demo-main,
+  section {
+    -webkit-overflow-scrolling: touch;
+    transform: translateZ(0);
+  }
+}
