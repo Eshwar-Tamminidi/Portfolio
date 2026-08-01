@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 export function Footer() {
   const year = new Date().getFullYear();
 
@@ -22,7 +24,7 @@ export function Footer() {
           <a href="#projects" className="footer-link">Projects</a>
           <a href="#education" className="footer-link">Education</a>
           <a href="#contact" className="footer-link">Contact</a>
-          <a href="/certifications" className="footer-link">Certifications</a>
+          <Link to="/certifications" className="footer-link">Certifications</Link>
         </nav>
 
         {/* Social */}

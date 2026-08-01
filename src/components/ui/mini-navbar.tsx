@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const navItems = [
@@ -22,6 +23,7 @@ type NavbarProps = {
 };
 
 export function Navbar({ isDark, onToggleTheme }: NavbarProps) {
+  const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const dropRef = useRef<HTMLDivElement>(null);
@@ -48,7 +50,7 @@ export function Navbar({ isDark, onToggleTheme }: NavbarProps) {
   // Smooth scroll handler with offset for fixed navbar
   const scrollTo = (href: string) => {
     if (window.location.pathname !== '/') {
-      window.location.href = '/' + href;
+      navigate('/' + href);
       return;
     }
 
@@ -77,7 +79,7 @@ export function Navbar({ isDark, onToggleTheme }: NavbarProps) {
     setDropdownOpen(false);
     setMobileOpen(false);
     if (item.external) {
-      window.location.href = item.href;
+      navigate(item.href);
     } else {
       scrollTo(item.href);
     }

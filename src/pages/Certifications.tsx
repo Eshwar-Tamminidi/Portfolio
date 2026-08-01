@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LiquidMetalButton } from '@/components/ui/liquid-metal-button';
 import { certificates, Certificate } from '@/data/certificates';
@@ -131,6 +132,7 @@ function CertCard({
 
 // ── Main Certifications Page ───────────────────────────────────
 export default function Certifications() {
+  const navigate = useNavigate();
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -261,7 +263,7 @@ export default function Certifications() {
           <div className="certs-back">
             <LiquidMetalButton
               label="← Back to Portfolio"
-              onClick={() => (window.location.href = '/')}
+              onClick={() => navigate('/')}
             />
           </div>
 

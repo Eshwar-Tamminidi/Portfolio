@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { certificates, Certificate } from '@/data/certificates';
 
@@ -81,9 +82,9 @@ export function CertificatesSection() {
           <h3>View All {certificates.length} Certifications</h3>
           <p>Explore full credentials across cloud, AI, databases, backend, and computer science.</p>
         </div>
-        <a href="/certifications" className="certs-banner-btn">
+        <Link to="/certifications" className="certs-banner-btn">
           Explore All {certificates.length} Credentials →
-        </a>
+        </Link>
       </div>
 
       {/* Direct Interactive Modal Viewer */}
