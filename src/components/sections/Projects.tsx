@@ -1,168 +1,255 @@
-import { motion } from "framer-motion";
-import { useInView } from "react-intersection-observer";
+import { glassLight } from '../ui/glass-light';
+import { useRef, useState } from 'react';
+import {
+  ArrowUpRight,
+  X,
+  LockKeyhole,
+  ExternalLink,
+  MapPin,
+  ShieldCheck,
+  Utensils,
+  MessageSquareText,
+  Wallet,
+  ChartNoAxesColumnIncreasing,
+} from 'lucide-react';
+import { github } from './Footer';
 
-interface Project {
-  name: string;
-  tech: string[];
-  points: string[];
-  github: string | null;
-  icon: string;
-}
-
-const PROJECT_COLOR = "#0ea5a4";
-
-const projects: Project[] = [
+const projects = [
   {
-    name: "Financial Tracking System",
-    tech: ["Spring Boot", "React", "MySQL"],
-    icon: "💰",
-    github: null,
-    points: [
-      "Built secure financial management software with Spring Boot backend and React frontend.",
-      "Implemented JWT authentication and role-based access control using Spring Security.",
-      "Developed REST APIs, wrote unit & integration tests, and optimised database queries — improving performance by 20%.",
-      "Implemented validation and exception handling to ensure data integrity and reliability.",
-    ],
+    name: 'Financial Tracking System',
+    screen: 'finance',
+    icon: Wallet,
+    tone: 215,
+    tech: ['Spring Boot', 'React', 'MySQL'],
+    repo: '',
+    summary: 'A financial dashboard with role-based access to accounts and transactions.',
+    detail:
+      'I used Spring Security and JWTs to control access to financial data. The API validates records, handles exceptions and has unit and integration tests. Query optimizations improved performance by 20%.',
   },
   {
-    name: "Carpooling Platform",
-    tech: ["Java", "Spring Boot", "MySQL"],
-    icon: "🚗",
-    github: "https://github.com/Eshwar-Tamminidi/Car_Pooling_Platform",
-    points: [
-      "Developed a ride-sharing platform supporting ride booking, user management, and real-time availability via REST APIs.",
-      "Designed route-based matching algorithms and normalised database schemas for efficient data access.",
-      "Structured using Controller-Service-Repository architecture for scalability and maintainability.",
-    ],
+    name: 'Carpooling Platform',
+    screen: 'map',
+    icon: MapPin,
+    tone: 167,
+    tech: ['Java', 'Spring Boot', 'MySQL'],
+    repo: 'Car_Pooling_Platform',
+    summary:
+      'A ride-sharing service that matches riders along a route and checks availability in real time.',
+    detail:
+      'I separated route matching, user management and booking into controller, service and repository layers. A normalized MySQL database keeps trip and rider data connected.',
   },
   {
-    name: "Smart Competency Diagnostic System",
-    tech: ["React", "Django", "Firebase"],
-    icon: "🤖",
-    github: "https://github.com/Eshwar-Tamminidi/Smart-Competency-Checker",
-    points: [
-      "Developed an AI-powered candidate evaluation platform with React frontend and Django REST APIs.",
-      "Built real-time dashboards for analytics and performance monitoring with ML-based scoring.",
-      "Designed modular cloud-deployed architecture enabling future feature scalability.",
-    ],
+    name: 'Smart Competency Diagnostic System',
+    screen: 'assessment',
+    icon: ChartNoAxesColumnIncreasing,
+    tone: 258,
+    tech: ['React', 'Django', 'Firebase'],
+    repo: 'Smart-Competency-Checker',
+    summary: 'An assessment tool that turns candidate scores into live performance dashboards.',
+    detail:
+      'A React interface displays machine learning scores and analytics from Django REST APIs. I split the platform into modules so new assessments can be added independently.',
   },
   {
-    name: "Intrusion Detection in IoT using ML",
-    tech: ["Python", "scikit-learn", "Machine Learning"],
-    icon: "🔐",
-    github: "https://github.com/Eshwar-Tamminidi/Intrusion_Detection_In_IOT_Devices",
-    points: [
-      "Developed ML-based anomaly detection pipelines for IoT network security, evaluating models with precision, recall, and F1-score.",
-      "Performed feature engineering, dataset preprocessing, and model evaluation to improve detection accuracy and reduce false-positive rates.",
-      "Simulated real-world IoT attack patterns to identify security vulnerabilities under varied traffic conditions.",
-    ],
+    name: 'Intrusion Detection in IoT using ML',
+    screen: 'network',
+    icon: ShieldCheck,
+    tone: 192,
+    tech: ['Python', 'scikit-learn'],
+    repo: 'Intrusion_Detection_In_IOT_Devices',
+    summary: 'An anomaly detector that flags unusual network activity across connected devices.',
+    detail:
+      'I prepared network traffic data, engineered features and tested detection models on simulated traffic. Comparing precision, recall and F1 scores helped identify false positives.',
   },
   {
-    name: "Blockchain RAG Chatbot",
-    tech: ["Python (Flask)", "Ollama", "RAG", "REST APIs"],
-    icon: "⛓️",
-    github: null,
-    points: [
-      "Conceptualised a Retrieval-Augmented Generation chatbot using Python and Ollama (Llama 3) for accurate blockchain query resolution.",
-      "Implemented modular API architecture supporting Markdown responses with a safety protocol for investment-related prompts.",
-      "Deployed locally, successfully mitigating cross-origin and port conflicts while refining prompt engineering for concise outputs.",
-    ],
+    name: 'Blockchain RAG Chatbot',
+    screen: 'chat',
+    icon: MessageSquareText,
+    tone: 233,
+    tech: ['Flask', 'Ollama', 'RAG'],
+    repo: '',
+    summary: 'A local chatbot that retrieves blockchain references before answering a question.',
+    detail:
+      'I built a modular Python API around Llama 3 and Ollama. It supports Markdown responses and handles investment-related questions separately. I also resolved port and cross-origin conflicts during local deployment.',
   },
   {
-    name: "Restaurant Management System",
-    tech: ["HTML", "CSS", "PHP", "MySQL"],
-    icon: "🍽️",
-    github: "https://github.com/Eshwar-Tamminidi/Restaurant_Management_System",
-    points: [
-      "Engineered a full-stack web platform for reservations, orders, and billing with a responsive PHP–MySQL backend.",
-      "Fine-tuned SQL queries to boost database efficiency and reduce average load time by 20%.",
-      "Developed specialised user and admin interfaces for order tracking and payment handling.",
-    ],
+    name: 'Restaurant Management System',
+    screen: 'restaurant',
+    icon: Utensils,
+    tone: 29,
+    tech: ['PHP', 'MySQL', 'HTML', 'CSS'],
+    repo: 'Restaurant_Management_System',
+    summary: 'A shared workspace for reservations, order tracking and billing.',
+    detail:
+      'I developed separate customer and admin views connected to a PHP and MySQL backend. Tuning the SQL queries cut average page load time by 20%.',
   },
 ];
 
-function ProjectCard({ project, index }: { project: Project; index: number }) {
-  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
-
+const illustrations: Record<string, React.ReactNode> = {
+  map: (
+    <>
+      <path
+        strokeWidth="5"
+        opacity=".24"
+        d="M-5 33L164 9M-5 70L143 43L168 55M14 0L33 80M66 0L72 31L58 85M123 0L90 80M0 9L99 75"
+      />
+      <path strokeWidth="4" d="M21 54L19 39L77 30L96 9L124 19" />
+      <circle cx="21" cy="54" r="6" fill="white" />
+      <circle cx="124" cy="19" r="5" fill="white" />
+    </>
+  ),
+  assessment: (
+    <>
+      <path opacity=".6" d="M44 4L76 22V56L44 74L12 56V22ZM44 4V74M12 22L76 56M12 56L76 22" />
+      <path fill="currentColor" fillOpacity=".4" d="M44 11L62 29L72 54L44 55L20 52L30 31Z" />
+      <path d="M94 13H145M94 27H132M94 41H141M94 55H117" strokeWidth="5" />
+    </>
+  ),
+  network: (
+    <>
+      <path
+        d="M11 25L45 10L65 37L11 25L28 67L65 37L84 69L28 67M45 10L115 8L65 37L138 40L115 8L84 69"
+        opacity=".7"
+      />
+      {[
+        [11, 25],
+        [45, 10],
+        [65, 37],
+        [28, 67],
+        [84, 69],
+        [115, 8],
+        [138, 40],
+      ].map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r={x === 65 ? 10 : 5} fill="currentColor" />
+      ))}
+    </>
+  ),
+  chat: (
+    <>
+      <path fill="currentColor" fillOpacity=".4" d="M10 7H111V31H30L10 39ZM146 42H43V66H128L146 74Z" />
+      <path stroke="white" strokeWidth="4" d="M23 19H79M55 54H116" />
+    </>
+  ),
+  restaurant: (
+    <>
+      <circle cx="43" cy="39" r="33" fill="currentColor" fillOpacity=".24" />
+      <circle cx="43" cy="39" r="25" />
+      <path strokeWidth="4" d="M88 14V30Q94 36 100 30V14M94 14V62M113 62V14Q103 20 107 39H113" />
+    </>
+  ),
+};
+function ProjectArt({ project }: { project: (typeof projects)[number] }) {
+  const Icon = project.icon;
   return (
-    <motion.div
-      ref={ref}
-      className="project-card"
-      initial={{ opacity: 0, y: 50 }}
-      animate={inView ? { opacity: 1, y: 0 } : {}}
-      transition={{ duration: 0.6, delay: (index % 3) * 0.1, ease: [0.23, 0.86, 0.39, 0.96] }}
-      style={{ "--proj-color": PROJECT_COLOR } as React.CSSProperties}
-      whileHover={{ y: -6, transition: { duration: 0.2 } }}
-    >
-      {/* Top accent */}
-      <div className="project-accent" style={{ background: `linear-gradient(90deg, ${PROJECT_COLOR}, transparent)` }} />
-
-      <div className="project-card-body">
-        <div className="project-card-header">
-          <span className="project-icon">{project.icon}</span>
-          <div className="project-tech-stack">
-            {project.tech.map((t) => (
-              <span key={t} className="project-tech-badge" style={{ borderColor: PROJECT_COLOR + "55", color: PROJECT_COLOR }}>
-                {t}
-              </span>
-            ))}
-          </div>
+    <div aria-hidden="true" className="art" style={{ '--h': project.tone } as React.CSSProperties}>
+      <div className="mini-window">
+        <div className="dots">
+          <i />
+          <i />
+          <i />
         </div>
-
-        <h3 className="project-name">{project.name}</h3>
-
-        <ul className="project-points">
-          {project.points.map((pt, i) => (
-            <li key={i}>
-              <span className="proj-bullet" style={{ background: PROJECT_COLOR }} />
-              {pt}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="project-card-footer">
-        {project.github ? (
-          <a
-            href={project.github}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="project-github-btn"
-            style={{ borderColor: PROJECT_COLOR + "66", color: PROJECT_COLOR }}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12" />
-            </svg>
-            View on GitHub
-          </a>
+        {project.screen === 'finance' ? (
+          <>
+            <div className="graph">
+              {[25, 42, 32, 51, 69, 49, 89, 73, 100].map((n) => (
+                <i key={n} style={{ height: n + '%' }} />
+              ))}
+            </div>
+            <div className="lines">
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+          </>
         ) : (
-          <span className="project-no-link">Private Repository</span>
+          <svg
+            className="illustration"
+            viewBox="0 0 160 80"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeWidth="2"
+          >
+            {illustrations[project.screen]}
+          </svg>
         )}
       </div>
-    </motion.div>
+      <div className="tile">
+        <Icon strokeWidth={1.4} />
+      </div>
+    </div>
   );
 }
-
 export function ProjectsSection() {
-  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.05 });
-
+  const [selected, setSelected] = useState(projects[0]);
+  const dialog = useRef<HTMLDialogElement>(null);
   return (
-    <section className="projects-section" id="projects">
-      <motion.div
-        ref={ref}
-        initial={{ opacity: 0, y: 30 }}
-        animate={inView ? { opacity: 1, y: 0 } : {}}
-        transition={{ duration: 0.6 }}
-      >
-        <p className="section-eyebrow">Projects</p>
-        <h2 className="section-title">What I've Built</h2>
-      </motion.div>
-
-      <div className="projects-grid">
-        {projects.map((project, i) => (
-          <ProjectCard key={project.name} project={project} index={i} />
+    <section className="wrap chapter" id="projects">
+      <div className="reveal">
+        <p className="label">Projects</p>
+        <h2>
+          Selected work<span>.</span>
+        </h2>
+      </div>
+      <div className="works">
+        {projects.map((project) => (
+          <button
+            key={project.name}
+            className="project glass reveal"
+            onClick={() => {
+              setSelected(project);
+              dialog.current?.showModal();
+            }}
+            {...glassLight}
+          >
+            <ProjectArt project={project} />
+            <div className="project-copy">
+              <h3>
+                {project.name} <ArrowUpRight />
+              </h3>
+              <div className="tags">
+                {project.tech.map((t) => (
+                  <span key={t}>{t}</span>
+                ))}
+              </div>
+            </div>
+          </button>
         ))}
       </div>
+      <dialog
+        ref={dialog}
+        aria-labelledby="project-title"
+        onClick={(e) => {
+          if (e.target === dialog.current) dialog.current.close();
+        }}
+      >
+        <article className="detail">
+          <ProjectArt project={selected} />
+          <button
+            className="close glass circle"
+            aria-label="Close project"
+            onClick={() => dialog.current?.close()}
+          >
+            <X />
+          </button>
+          <div className="project-copy">
+            <h3 id="project-title">{selected.name}</h3>
+            <p className="copy">
+              {selected.summary} {selected.detail}
+            </p>
+            {selected.repo ? (
+              <a className="link" href={github + '/' + selected.repo} target="_blank" rel="noreferrer">
+                View on GitHub <ExternalLink size={17} />
+              </a>
+            ) : (
+              <span className="private">
+                <LockKeyhole size={16} />
+                Private repository
+              </span>
+            )}
+          </div>
+        </article>
+      </dialog>
     </section>
   );
 }

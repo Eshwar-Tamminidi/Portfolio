@@ -1,196 +1,241 @@
-import { useState } from "react";
-import { motion } from "framer-motion";
-import { useInView } from "react-intersection-observer";
-import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
-import emailjs from "@emailjs/browser";
+import { glassLight } from '../ui/glass-light';
+import { useRef, useState } from 'react';
+import {
+  ArrowRight,
+  CornerDownLeft,
+  Delete,
+  Keyboard,
+  Mail,
+  Send,
+  ArrowBigUp as Shift,
+  Space,
+} from 'lucide-react';
+import { email } from './Footer';
 
-// ──────────────────────────────────────────────────────────────
-// EMAILJS SETUP INSTRUCTIONS
-// 1. Go to https://www.emailjs.com and create a free account
-// 2. Add a new "Email Service" (connect your Gmail)
-// 3. Create an "Email Template" with these variables:
-//      {{from_name}}  {{from_email}}  {{subject}}  {{message}}
-//    Set the "To Email" field in the template to: contact.eshwar.msg@gmail.com
-// 4. Replace the three placeholders below with your actual IDs:
-// ──────────────────────────────────────────────────────────────
-const EMAILJS_SERVICE_ID = "YOUR_SERVICE_ID";   // e.g. "service_abc123"
-const EMAILJS_TEMPLATE_ID = "YOUR_TEMPLATE_ID"; // e.g. "template_xyz789"
-const EMAILJS_PUBLIC_KEY = "YOUR_PUBLIC_KEY";   // e.g. "abcDEFghiJKL"
-
-type Status = "idle" | "sending" | "success" | "error";
-
+type Field = HTMLInputElement | HTMLTextAreaElement;
+const rows = [
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Backspace'],
+  [...'qwertyuiop'],
+  [...'asdfghjkl', 'Enter'],
+  ['Shift', ...'zxcvbnm', ',', '.', '?'],
+  ['@', '-', 'Space', '_', 'Next'],
+];
+const symbols: Record<string, string> = {
+  '1': '!',
+  '2': '@',
+  '3': '#',
+  '4': '$',
+  '5': '%',
+  '6': '^',
+  '7': '&',
+  '8': '*',
+  '9': '(',
+  '0': ')',
+  ',': ';',
+  '.': ':',
+  '?': '/',
+  '-': '+',
+  _: "'",
+};
+const icons: Record<string, React.ReactNode> = {
+  Backspace: <Delete />,
+  Enter: <CornerDownLeft />,
+  Shift: <Shift />,
+  Space: <Space />,
+  Next: <ArrowRight />,
+};
 export function Contact() {
-  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
-  const [form, setForm] = useState({ from: "", from_email: "", subject: "", body: "" });
-  const [status, setStatus] = useState<Status>("idle");
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const form = useRef<HTMLFormElement>(null);
+  const field = useRef<Field | null>(null);
+  const [show, setShow] = useState(() => !matchMedia('(pointer:coarse)').matches);
+  const [shift, setShift] = useState(false);
+  const [pressed, setPressed] = useState('');
+  const [status, setStatus] = useState<'idle' | 'sending' | 'error' | 'sent'>('idle');
+  const busy = status === 'sending';
+  const label = (key: string) =>
+    shift ? (symbols[key] ?? (key.length === 1 ? key.toUpperCase() : key)) : key;
+  const mode = show ? 'none' : undefined;
+  function press(key: string) {
+    const inputs = Array.from(form.current!.querySelectorAll<Field>('fieldset input,textarea'));
+    const target = field.current ?? inputs[0];
+    target.focus({ preventScroll: true });
+    if (key === 'Shift') {
+      setShift(!shift);
+      return;
+    }
+    if (key === 'Next' || (key === 'Enter' && target.tagName !== 'TEXTAREA')) {
+      inputs[(inputs.indexOf(target) + 1) % inputs.length].focus({ preventScroll: true });
+      return;
+    }
+    let start = target.selectionStart ?? 0;
+    const end = target.selectionEnd ?? start;
+    if (key === 'Backspace' && start === end) {
+      start -= Array.from(target.value.slice(0, start)).at(-1)?.length ?? 0;
+    }
+    const insert =
+      key === 'Backspace' ? '' : key === 'Space' ? ' ' : key === 'Enter' ? '\n' : label(key);
+    if (target.value.length + insert.length - (end - start) > target.maxLength) return;
+    target.setRangeText(insert, start, end, 'end');
+    target.dispatchEvent(new Event('input', { bubbles: true }));
+    if (target.selectionEnd === target.value.length) target.scrollTop = target.scrollHeight;
+    setShift(false);
+  }
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setStatus("sending");
-
-    const hasEmailJSKeys =
-      EMAILJS_SERVICE_ID &&
-      EMAILJS_SERVICE_ID !== "YOUR_SERVICE_ID" &&
-      EMAILJS_TEMPLATE_ID &&
-      EMAILJS_TEMPLATE_ID !== "YOUR_TEMPLATE_ID" &&
-      EMAILJS_PUBLIC_KEY &&
-      EMAILJS_PUBLIC_KEY !== "YOUR_PUBLIC_KEY";
-
-    if (hasEmailJSKeys) {
-      try {
-        await emailjs.send(
-          EMAILJS_SERVICE_ID,
-          EMAILJS_TEMPLATE_ID,
-          {
-            from_name: form.from,
-            from_email: form.from_email,
-            subject: form.subject,
-            message: form.body,
-            to_email: "contact.eshwar.msg@gmail.com",
-          },
-          EMAILJS_PUBLIC_KEY
-        );
-        setStatus("success");
-        setForm({ from: "", from_email: "", subject: "", body: "" });
-        return;
-      } catch (err) {
-        console.warn("EmailJS send failed, using FormSubmit fallback...", err);
-      }
-    }
-
-    // Direct background submission via FormSubmit (No email app opened!)
+    if (busy) return;
+    const data = new FormData(e.currentTarget);
+    data.set('_captcha', 'false');
+    data.set('_subject', String(data.get('subject')).replace(/[\r\n]/g, ' '));
+    setStatus('sending');
     try {
-      const formData = new FormData();
-      formData.append("name", form.from);
-      formData.append("email", form.from_email);
-      formData.append("_subject", form.subject || "Portfolio Contact Message");
-      formData.append("message", form.body);
-      formData.append("_captcha", "false");
-
-      const response = await fetch("https://formsubmit.co/ajax/contact.eshwar.msg@gmail.com", {
-        method: "POST",
-        body: formData,
+      const response = await fetch('https://formsubmit.co/ajax/' + email, {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        body: data,
+        signal: AbortSignal.timeout(20000),
       });
-
-      if (response.ok) {
-        setStatus("success");
-        setForm({ from: "", from_email: "", subject: "", body: "" });
-      } else {
-        setStatus("error");
-      }
-    } catch (err) {
-      console.error("Direct form submission error:", err);
-      setStatus("error");
+      const result = await response.json();
+      if (!response.ok || String(result.success) !== 'true') throw new Error('Submission not accepted');
+      form.current?.reset();
+      field.current = null;
+      setStatus('sent');
+    } catch {
+      setStatus('error');
     }
-  };
-
+  }
   return (
-    <section className="contact-section" id="contact">
-      <motion.div
-        ref={ref}
-        initial={{ opacity: 0, y: 30 }}
-        animate={inView ? { opacity: 1, y: 0 } : {}}
-        transition={{ duration: 0.6 }}
-        className="contact-inner"
+    <section id="contact" className="wrap chapter reveal">
+      <div className="contact-title">
+        <div>
+          <p className="label">Contact</p>
+          <h2>
+            Let’s talk<span>.</span>
+          </h2>
+        </div>
+        <a className="link" href={'mailto:' + email}>
+          <Mail size={18} />
+          {email}
+        </a>
+      </div>
+      <form
+        onSubmit={submit}
+        ref={form}
+        onFocus={(e) => {
+          if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
+            field.current = e.target;
+        }}
+        onKeyDown={(e) => setPressed(e.key === ' ' ? 'Space' : e.key === 'Tab' ? 'Next' : e.key)}
+        onKeyUp={() => setPressed('')}
+        onBlur={() => setPressed('')}
+        onInput={(e) => {
+          (e.target as Field).setCustomValidity(
+            (e.target as Field).value.trim() ? '' : 'Enter a value.',
+          );
+          setStatus('idle');
+        }}
       >
-        <p className="section-eyebrow">Contact</p>
-        <h2 className="section-title">Get In Touch</h2>
-        <p className="contact-subtitle">
-          Have a project in mind or just want to say hello? Drop me a message!
-        </p>
-
-        <motion.form
-          className="contact-form-card"
-          onSubmit={handleSubmit}
-          initial={{ opacity: 0, y: 40 }}
-          animate={inView ? { opacity: 1, y: 0 } : {}}
-          transition={{ delay: 0.2, duration: 0.7 }}
-        >
-          {/* Row 1: Name + Email */}
-          <div className="contact-form-row">
-            <div className="contact-field">
-              <label className="contact-label" htmlFor="from">Your Name</label>
+        <input hidden type="text" autoComplete="off" tabIndex={-1} name="_honey" />
+        <div className="enquiry glass" {...glassLight}>
+          <fieldset disabled={busy}>
+            <label>
+              Your name
               <input
-                id="from"
-                name="from"
-                type="text"
-                className="contact-input"
-                placeholder="Ram"
-                value={form.from}
-                onChange={handleChange}
+                name="name"
+                autoComplete="name"
+                inputMode={mode}
                 required
+                maxLength={100}
+                placeholder="Name"
               />
-            </div>
-            <div className="contact-field">
-              <label className="contact-label" htmlFor="from_email">Your Email</label>
+            </label>
+            <label>
+              Email address
               <input
-                id="from_email"
-                name="from_email"
-                type="email"
-                className="contact-input"
-                placeholder="ram@example.com"
-                value={form.from_email}
-                onChange={handleChange}
+                name="email"
+                inputMode={mode ?? 'email'}
+                autoCapitalize="off"
+                autoComplete="email"
+                pattern="[^\s@]+@[^\s@]+\.[^\s@]+"
+                title="Enter a valid email address"
                 required
+                maxLength={254}
+                placeholder="you@example.com"
               />
-            </div>
+            </label>
+            <label>
+              Subject
+              <input
+                name="subject"
+                inputMode={mode}
+                required
+                maxLength={160}
+                placeholder="What’s on your mind?"
+              />
+            </label>
+            <label>
+              Message
+              <textarea
+                name="message"
+                inputMode={mode}
+                required
+                maxLength={5000}
+                rows={4}
+                placeholder="Tell me a little about your project or opportunity…"
+              />
+            </label>
+          </fieldset>
+          <div className="send-row">
+            <button
+              className="keyboard-toggle"
+              type="button"
+              aria-expanded={show}
+              aria-controls="keyboard"
+              onClick={() => setShow(!show)}
+            >
+              <Keyboard />
+              {show ? 'Hide' : 'Show'} keyboard
+            </button>
+            <button className="primary pill" type="submit" disabled={busy}>
+              {busy ? 'Sending…' : 'Send message'}
+              <Send />
+            </button>
           </div>
-
-          {/* Row 2: Subject */}
-          <div className="contact-field">
-            <label className="contact-label" htmlFor="subject">Subject</label>
-            <input
-              id="subject"
-              name="subject"
-              type="text"
-              className="contact-input"
-              placeholder="Project Collaboration"
-              value={form.subject}
-              onChange={handleChange}
-              required
-            />
+          <p role="status">
+            {status === 'sent'
+              ? 'Thanks! Your message was submitted.'
+              : status === 'error'
+                ? 'I couldn’t confirm your submission. Please try again or email me directly.'
+                : ''}
+          </p>
+        </div>
+        {show && (
+          <div className="keyboard" id="keyboard" role="group" aria-label="On-screen keyboard">
+            {rows.map((row, i) => (
+              <div className="key-row" key={i}>
+                {row.map((k) => (
+                  <button
+                    type="button"
+                    key={k}
+                    disabled={busy}
+                    aria-label={label(k)}
+                    title={label(k)}
+                    aria-pressed={k === 'Shift' ? shift : undefined}
+                    className={
+                      (icons[k] ? 'special ' : '') +
+                      (k === 'Space' ? 'space ' : '') +
+                      (pressed && pressed.toLowerCase() === k.toLowerCase() ? 'pressed' : '')
+                    }
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => press(k)}
+                  >
+                    {icons[k] ?? label(k)}
+                  </button>
+                ))}
+              </div>
+            ))}
           </div>
-
-          {/* Row 3: Message */}
-          <div className="contact-field">
-            <label className="contact-label" htmlFor="body">Message</label>
-            <textarea
-              id="body"
-              name="body"
-              className="contact-input contact-textarea"
-              placeholder="Hi Eshwar, I'd love to discuss..."
-              rows={6}
-              value={form.body}
-              onChange={handleChange}
-              required
-            />
-          </div>
-
-          <div className="contact-submit-row">
-            {status === "success" && (
-              <motion.p className="contact-status contact-status--success"
-                initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-                ✅ Message sent successfully!
-              </motion.p>
-            )}
-            {status === "error" && (
-              <motion.p className="contact-status contact-status--error"
-                initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-                ❌ Failed to send. Please try again or email directly.
-              </motion.p>
-            )}
-            <LiquidMetalButton
-              label={status === "sending" ? "Sending…" : "Send Message"}
-              type="submit"
-              disabled={status === "sending"}
-            />
-          </div>
-        </motion.form>
-      </motion.div>
+        )}
+      </form>
     </section>
   );
 }

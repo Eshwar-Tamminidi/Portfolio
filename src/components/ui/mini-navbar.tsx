@@ -1,228 +1,104 @@
-import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Menu, Moon, Mountain, Sun, X } from 'lucide-react';
 
-const navItems = [
-  { label: 'Home', href: '#home' },
-  { label: 'About', href: '#about' },
-  { label: 'Skills', href: '#skills' },
-  { label: 'Experience', href: '#experience' },
-  { label: 'Contact', href: '#contact' },
-];
+const links = ['Home', 'About', 'Skills', 'Projects', 'Experience'];
+const extra = ['Education', 'Certifications', 'Contact'];
 
-const moreItems = [
-  { label: '🗂️ Projects', href: '#projects' },
-  { label: '🎓 Education', href: '#education' },
-  { label: '📜 Certifications', href: '#certifications' },
-  { label: '🏆 All Credentials Page', href: '/certifications', external: true },
-];
-
-type NavbarProps = {
-  isDark: boolean;
-  onToggleTheme: () => void;
-};
-
-export function Navbar({ isDark, onToggleTheme }: NavbarProps) {
-  const navigate = useNavigate();
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const dropRef = useRef<HTMLDivElement>(null);
-
-  // Close dropdown on outside click
+export function Navbar({ light, toggle }: { light: boolean; toggle: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [scenery, setScenery] = useState(false);
+  const viewLabel = scenery ? 'Return to portfolio' : 'View landscape only';
+  const [active, setActive] = useState('home');
+  const header = useRef<HTMLElement>(null);
   useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (dropRef.current && !dropRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false);
+    const sections = Array.from(document.querySelectorAll('main section[id]'));
+    const update = () => {
+      const current = sections.filter((s) => s.getBoundingClientRect().top < innerHeight * 0.38).at(-1);
+      setActive(current?.id ?? 'home');
+      header.current?.classList.toggle('scrolled', scrollY > 40);
+      const range = document.documentElement.scrollHeight - innerHeight;
+      header.current?.style.setProperty('--progress', String(range ? scrollY / range : 0));
+    };
+    const dismiss = (e: Event) => {
+      if (!header.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        setScenery(false);
       }
     };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, []);
-
-  // Lock body scroll when mobile menu is open
-  useEffect(() => {
-    document.body.style.overflow = mobileOpen ? 'hidden' : '';
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(document.body);
+    window.addEventListener('resize', update);
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', escape);
     return () => {
-      document.body.style.overflow = '';
+      window.removeEventListener('scroll', update);
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', escape);
     };
-  }, [mobileOpen]);
-
-  // Smooth scroll handler with offset for fixed navbar
-  const scrollTo = (href: string) => {
-    if (window.location.pathname !== '/') {
-      navigate('/' + href);
-      return;
-    }
-
-    const id = href.replace('#', '');
-    const element = document.getElementById(id);
-    if (element) {
-      const navOffset = 90;
-      const elementPosition = element.getBoundingClientRect().top + window.scrollY;
-      const offsetPosition = elementPosition - navOffset;
-
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: 'smooth',
-      });
-    }
-  };
-
-  const handleLinkClick = (e: React.MouseEvent, href: string) => {
-    e.preventDefault();
-    setMobileOpen(false);
-    setDropdownOpen(false);
-    scrollTo(href);
-  };
-
-  const handleMoreItemClick = (item: (typeof moreItems)[0]) => {
-    setDropdownOpen(false);
-    setMobileOpen(false);
-    if (item.external) {
-      navigate(item.href);
-    } else {
-      scrollTo(item.href);
-    }
-  };
-
+  }, []);
   return (
-    <header className="mini-navbar-wrap">
-      <nav className="mini-navbar" aria-label="Primary">
-        <div className="mini-navbar-bg" />
-        {/* Brand */}
-        <a
-          className="brand"
-          href="#home"
-          onClick={(e) => handleLinkClick(e, '#home')}
-        >
-          <span className="brand-mark">E</span>
-          <span className="brand-copy">
-            <strong>Eshwar's</strong>
-            <span>Portfolio</span>
-          </span>
+    <header ref={header} data-scenery={scenery}>
+      <div className="topbar">
+        <a className="brand" href="#home" onClick={() => setOpen(false)}>
+          <img src="/e.svg" width="42" height="38" alt="" />
+          Eshwar<span>.</span>
         </a>
-
-        {/* Desktop nav links */}
-        <div className="nav-links nav-links--desktop">
-          {navItems.map((item) => (
+        <nav aria-label="Main" className={'glass ' + (open ? 'open' : '')} id="navigation">
+          {[...links, ...extra].map((label) => (
             <a
-              key={item.label}
-              className="nav-link"
-              href={item.href}
-              onClick={(e) => handleLinkClick(e, item.href)}
+              key={label}
+              href={'#' + label.toLowerCase()}
+              onClick={() => setOpen(false)}
+              aria-current={active === label.toLowerCase() ? 'location' : undefined}
+              className={extra.includes(label) ? 'extra' : ''}
             >
-              {item.label}
+              {label}
             </a>
           ))}
-
-          {/* More dropdown */}
-          <div className="nav-more-wrap" ref={dropRef}>
-            <button
-              className="nav-link nav-more-btn"
-              type="button"
-              aria-haspopup="true"
-              aria-expanded={dropdownOpen}
-              onClick={() => setDropdownOpen((o) => !o)}
-            >
-              More
-              <motion.span
-                className="nav-more-chevron"
-                animate={{ rotate: dropdownOpen ? 180 : 0 }}
-                transition={{ duration: 0.2 }}
-              >
-                ▾
-              </motion.span>
-            </button>
-
-            <AnimatePresence>
-              {dropdownOpen && (
-                <motion.div
-                  className="nav-dropdown"
-                  initial={{ opacity: 0, y: -8, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -8, scale: 0.96 }}
-                  transition={{ duration: 0.18, ease: 'easeOut' }}
-                >
-                  {moreItems.map((item) => (
-                    <button
-                      key={item.label}
-                      className="nav-dropdown-item"
-                      onClick={() => handleMoreItemClick(item)}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-
-        {/* Right side: theme toggle + hamburger */}
-        <div className="navbar-right">
+        </nav>
+        <div className="controls">
           <button
-            className="theme-toggle"
             type="button"
-            onClick={onToggleTheme}
-            aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
-            aria-pressed={!isDark}
+            className="glass circle"
+            onClick={toggle}
+            aria-label={'Switch to ' + (light ? 'dark' : 'light') + ' theme'}
           >
-            <span className="theme-toggle-track">
-              <span className="theme-toggle-thumb" />
-            </span>
-            <span className="theme-toggle-label">{isDark ? 'Dark' : 'Light'}</span>
+            {light ? <Moon /> : <Sun />}
           </button>
-
-          {/* Hamburger button - mobile only */}
+          <a href="#contact" className="glass pill talk" onClick={() => setOpen(false)}>
+            Let’s talk <ArrowUpRight />
+          </a>
           <button
-            className="hamburger-btn"
             type="button"
-            aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen((o) => !o)}
+            aria-label="Menu"
+            className="glass circle menu"
+            onClick={() => setOpen(!open)}
+            aria-controls="navigation"
+            aria-expanded={open}
           >
-            <span className={`hamburger-bar top${mobileOpen ? ' open' : ''}`} />
-            <span className={`hamburger-bar mid${mobileOpen ? ' open' : ''}`} />
-            <span className={`hamburger-bar bot${mobileOpen ? ' open' : ''}`} />
+            {open ? <X /> : <Menu />}
+          </button>
+          <button
+            type="button"
+            className="glass circle scenery-toggle"
+            aria-label={viewLabel}
+            title={viewLabel}
+            onClick={() => {
+              setOpen(false);
+              setScenery(!scenery);
+            }}
+          >
+            {scenery ? <X /> : <Mountain />}
           </button>
         </div>
-      </nav>
-
-      {/* Mobile slide-down menu */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            className="mobile-menu"
-            initial={{ opacity: 0, y: -16, scaleY: 0.92 }}
-            animate={{ opacity: 1, y: 0, scaleY: 1 }}
-            exit={{ opacity: 0, y: -16, scaleY: 0.92 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
-          >
-            <div className="mobile-menu-links">
-              {navItems.map((item) => (
-                <a
-                  key={item.label}
-                  className="mobile-nav-link"
-                  href={item.href}
-                  onClick={(e) => handleLinkClick(e, item.href)}
-                >
-                  {item.label}
-                </a>
-              ))}
-              <div className="mobile-menu-divider" />
-              {moreItems.map((item) => (
-                <button
-                  key={item.label}
-                  className="mobile-nav-link mobile-nav-link--more"
-                  onClick={() => handleMoreItemClick(item)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </div>
     </header>
   );
 }

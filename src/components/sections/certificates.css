@@ -1,0 +1,420 @@
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36%;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.filters :is(input, select) {
+  border-color: var(--rim);
+  background: var(--surface);
+  text-shadow: var(--ink-shadow);
+  backdrop-filter: blur(5px);
+  padding: 12px;
+  height: 48px;
+}
+.cert-search {
+  position: relative;
+}
+.cert-search svg {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+  z-index: 1;
+  pointer-events: none;
+}
+.cert-search input {
+  padding-left: 42px;
+}
+.cert-search input::placeholder {
+  color: var(--muted);
+}
+.filters option {
+  background: var(--bg);
+}
+.filter-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 15px;
+  text-shadow: var(--ink-shadow);
+  font-size: 14px;
+}
+.filter-status .link {
+  margin: 0;
+  flex: none;
+}
+
+#certifications {
+  max-width: 1180px;
+}
+.cert-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: clamp(28px, 3vw, 44px);
+}
+.cert-heading #cert-title {
+  margin: 0;
+}
+.cert-heading .cert-toggle {
+  min-height: 44px;
+  padding: 0 19px;
+  font-size: 14px;
+  gap: 9px;
+  text-shadow: var(--ink-shadow);
+}
+.cert-heading .cert-toggle svg {
+  width: 17px;
+}
+.cert-stage {
+  display: grid;
+  place-items: center;
+  touch-action: pan-y pinch-zoom;
+  isolation: isolate;
+  user-select: none;
+}
+.cert-frame {
+  --shift: 0%;
+  --scale: 1;
+  --angle: 0deg;
+  --tint: 0;
+  grid-area: 1 / 1;
+  position: relative;
+  display: grid;
+  width: 34%;
+  aspect-ratio: 1.28;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  z-index: 3;
+  border-radius: clamp(12px, 1.45vw, 22px);
+  transform: translateX(var(--shift)) scale(var(--scale)) perspective(950px) rotateY(var(--angle));
+  transition:
+    transform 0.6s cubic-bezier(0.2, 0.8, 0.24, 1),
+    opacity 0.36s,
+    z-index 0.5s;
+  cursor: zoom-in;
+}
+.cert-pane {
+  display: grid;
+  min-height: 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: clamp(7px, 0.9vw, 13px);
+  position: relative;
+  border-radius: inherit;
+  border: 1px solid #eef8ffcf;
+  background: linear-gradient(130deg, #c6e2ff77, #dae6ff16 36%, #779ef844 75%, #eafaff80);
+  box-shadow:
+    inset 1px 2px 3px #ffffffb0,
+    inset -1px -2px 2px #bddeff99,
+    0 4px 0 #88b7ef69,
+    0 20px 34px #010f365e;
+  transition:
+    transform 0.4s,
+    box-shadow 0.35s;
+}
+.cert-pane img {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  background: white;
+  border-radius: 6px;
+}
+.cert-pane::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(120deg, #e1efff96, #23377b99 55%, #14265bce);
+  opacity: var(--tint);
+  transition: opacity 0.5s;
+}
+.cert-frame:not([data-offset='0']) {
+  cursor: pointer;
+  --scale: 0.78;
+  --angle: -44deg;
+  --shift: 81%;
+  --tint: 0.85;
+  z-index: 2;
+}
+.cert-frame:is([data-offset='2'], [data-offset='-2']) {
+  --scale: 0.65;
+  --angle: -51deg;
+  --shift: 119%;
+  --tint: 0.95;
+  z-index: 1;
+  opacity: 0.59;
+}
+.cert-frame[aria-hidden='true'] {
+  --scale: 0.5;
+  --angle: -68deg;
+  --shift: 135%;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.cert-frame[data-offset^='-'] {
+  transform: translateX(calc(-1 * var(--shift))) scale(var(--scale)) perspective(950px)
+    rotateY(calc(-1 * var(--angle)));
+}
+.cert-expand {
+  position: absolute;
+  right: 6%;
+  bottom: 8%;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: #0b1d46ba;
+  color: white;
+  box-shadow:
+    inset 0 0 0 1px #ffffff66,
+    0 3px 10px #020d2930;
+  transition: opacity 0.35s;
+}
+@media (hover: hover) {
+  .cert-frame:not(:hover, :focus-visible) .cert-expand {
+    opacity: 0;
+  }
+  [data-motion='on'] .cert-frame[data-offset='0']:hover .cert-pane {
+    transform: perspective(1000px) rotateX(calc(0.42 * var(--lift, 0deg)))
+      rotateY(calc(0.42 * var(--tilt, 0deg))) translateZ(14px);
+    box-shadow:
+      inset 1px 2px 3px #fff,
+      inset -1px -2px 2px #bddeff99,
+      0 4px 0 #88b7ef69,
+      0 20px 44px #75baff69;
+  }
+  .cert-frame:not([data-offset='0']):hover .cert-pane::after {
+    opacity: 0.26;
+  }
+}
+.cert-controls {
+  margin: clamp(18px, 1.7vw, 26px) auto 0;
+  min-height: clamp(80px, 6.6vw, 94px);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  width: min(100%, 660px);
+  gap: 12px;
+}
+.cert-caption {
+  text-align: center;
+  text-shadow: var(--ink-shadow);
+}
+.cert-caption h3 {
+  animation: cert-appear 0.35s ease-out both;
+  font-size: clamp(20px, 1.7vw, 26px);
+}
+.cert-caption p {
+  animation: cert-appear 0.35s ease-out both;
+  margin-top: 7px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.cert-caption span {
+  margin-inline: 5px;
+}
+.cert-progress,
+.cert-progress div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cert-progress {
+  gap: 14px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--ink-shadow);
+  margin: 6px auto 0;
+}
+.cert-progress div {
+  gap: 5px;
+}
+.cert-progress i {
+  width: 3px;
+  height: 7px;
+  border-radius: 4px;
+  background: currentColor;
+  opacity: 0.44;
+  transition:
+    height 0.3s,
+    opacity 0.3s;
+}
+.cert-progress .current {
+  height: 16px;
+  opacity: 1;
+  box-shadow: 0 0 9px var(--blue);
+}
+.cert-list,
+.showcase {
+  animation: cert-appear 0.45s ease-out both;
+}
+@keyframes cert-appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.cert-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+.cert-row {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 15px;
+  border-radius: 19px;
+  scroll-margin-top: 100px;
+}
+.cert-row img {
+  width: 100%;
+  aspect-ratio: 1.32;
+  border-radius: 8px;
+  background: white;
+  object-fit: contain;
+  margin-bottom: 16px;
+  transition: transform 0.4s;
+}
+.cert-row:hover,
+.cert-row:focus-visible {
+  border-color: var(--blue);
+}
+[data-motion='on'] .cert-row:hover img {
+  transform: perspective(600px) rotateY(calc(var(--tilt, 0deg) * 0.6))
+    rotateX(calc(var(--lift, 0deg) * 0.6)) translateY(-4px);
+}
+.cert-row strong {
+  font:
+    700 17px/1.3 Manrope,
+    sans-serif;
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+}
+.cert-row small {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: auto;
+}
+@media (max-width: 1000px) {
+  .cert-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cert-frame {
+    width: 46%;
+  }
+  .cert-frame:not([data-offset='0']) {
+    --shift: 74%;
+  }
+  .cert-frame:is([data-offset='2'], [data-offset='-2']) {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (max-width: 740px) {
+  #certifications {
+    max-width: 540px;
+  }
+  .cert-heading .cert-toggle {
+    gap: 6px;
+    padding: 0 13px;
+    min-height: 39px;
+    font-size: 13px;
+  }
+  .cert-heading .cert-toggle svg {
+    width: 15px;
+  }
+  .cert-heading #cert-title {
+    font-size: clamp(24px, 7vw, 36px);
+  }
+  .cert-frame {
+    width: 65%;
+  }
+  .cert-frame:not([data-offset='0']) {
+    --shift: 51%;
+    --angle: -50deg;
+    --scale: 0.76;
+  }
+  .cert-controls {
+    gap: 7px;
+    min-height: 72px;
+  }
+  .cert-controls .circle {
+    width: 40px;
+    height: 40px;
+  }
+  .cert-caption h3 {
+    font-size: 18px;
+  }
+  .cert-caption p {
+    font-size: 13px;
+  }
+  .cert-expand {
+    width: 27px;
+    height: 27px;
+  }
+  .cert-expand svg {
+    width: 14px;
+  }
+  .cert-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .cert-row {
+    padding: 10px;
+    border-radius: 14px;
+  }
+  .cert-row img {
+    margin-bottom: 10px;
+    border-radius: 5px;
+  }
+  .cert-row strong {
+    font-size: 14px;
+  }
+  .cert-row small {
+    font-size: 12px;
+  }
+  .filters {
+    gap: 8px;
+  }
+  .filters :is(select, input) {
+    padding-inline: 8px;
+  }
+  .cert-search input {
+    padding-left: 33px;
+    font-size: 15px;
+  }
+  .cert-search svg {
+    left: 10px;
+  }
+}
+@media (max-width: 380px) {
+  .filters {
+    grid-template-columns: 1fr;
+  }
+  .cert-heading .cert-toggle {
+    padding: 0 10px;
+  }
+  .cert-heading .cert-toggle svg {
+    display: none;
+  }
+  .cert-caption h3 {
+    font-size: 16px;
+  }
+  .cert-controls {
+    min-height: 84px;
+  }
+}

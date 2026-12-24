@@ -1,73 +1,43 @@
-import { Link } from 'react-router-dom';
-
-export function Footer() {
-  const year = new Date().getFullYear();
-
+import { ArrowUp, Mail } from 'lucide-react';
+export const email = 'contact.eshwar.msg@gmail.com';
+export const github = 'https://github.com/Eshwar-Tamminidi';
+export function Socials() {
   return (
-    <footer className="portfolio-footer">
-      <div className="footer-inner">
-        {/* Brand */}
-        <div className="footer-brand">
-          <span className="footer-brand-mark">E</span>
-          <div>
-            <p className="footer-brand-name">Eshwar Chowdary T</p>
-            <p className="footer-brand-tagline">Software Developer · Building reliable, cloud-ready products</p>
-          </div>
-        </div>
-
-        {/* Links */}
-        <nav className="footer-nav" aria-label="Footer navigation">
-          <a href="#home" className="footer-link">Home</a>
-          <a href="#about" className="footer-link">About</a>
-          <a href="#skills" className="footer-link">Skills</a>
-          <a href="#experience" className="footer-link">Experience</a>
-          <a href="#projects" className="footer-link">Projects</a>
-          <a href="#education" className="footer-link">Education</a>
-          <a href="#contact" className="footer-link">Contact</a>
-          <Link to="/certifications" className="footer-link">Certifications</Link>
-        </nav>
-
-        {/* Social */}
-        <div className="footer-social">
-          <a
-            href="https://github.com/Eshwar-Tamminidi"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="footer-social-link"
-            aria-label="GitHub"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12"/>
-            </svg>
-          </a>
-          <a
-            href="https://www.linkedin.com/in/eshwar-chowdary-t-38a655298/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="footer-social-link"
-            aria-label="LinkedIn"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
-            </svg>
-          </a>
-          <a
-            href="mailto:contact.eshwar.msg@gmail.com"
-            className="footer-social-link"
-            aria-label="Email"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="2" y="4" width="20" height="16" rx="2"/>
-              <path d="m22 7-8.97 5.7a1.94 1.94 0 01-2.06 0L2 7"/>
-            </svg>
-          </a>
-        </div>
+    <div className="socials">
+      <a href={github} className="circle glass" target="_blank" rel="noreferrer" aria-label="GitHub">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 .5a12 12 0 0 0-3.8 23.39c.6.11.82-.26.82-.58v-2.23c-3.34.73-4.04-1.41-4.04-1.41-.55-1.4-1.34-1.77-1.34-1.77-1.09-.75.08-.74.08-.74 1.21.09 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.95 0-1.31.47-2.38 1.24-3.22-.12-.31-.54-1.53.12-3.18 0 0 1.01-.33 3.3 1.23a11.52 11.52 0 0 1 6.01 0c2.29-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.18a4.65 4.65 0 0 1 1.24 3.22c0 4.62-2.81 5.64-5.49 5.94.43.37.82 1.11.82 2.24v3.29c0 .32.22.69.83.58A12 12 0 0 0 12 .5Z" />
+        </svg>
+      </a>
+      <a
+        href="https://www.linkedin.com/in/eshwar-chowdary-t-38a655298/"
+        className="circle glass"
+        target="_blank"
+        rel="noreferrer"
+        aria-label="LinkedIn"
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M20.5 2h-17A1.5 1.5 0 0 0 2 3.5v17A1.5 1.5 0 0 0 3.5 22h17a1.5 1.5 0 0 0 1.5-1.5v-17A1.5 1.5 0 0 0 20.5 2ZM8.1 19H5.05V9.48H8.1ZM6.57 8.2a1.76 1.76 0 1 1 .01-3.52 1.76 1.76 0 0 1-.01 3.52ZM19 19h-3.02v-4.65c0-1.11 0-2.54-1.55-2.54-1.56 0-1.79 1.21-1.79 2.46V19H9.62V9.48h2.9v1.3h.04c.4-.76 1.39-1.56 2.87-1.56 3.07 0 3.57 2.02 3.57 4.65Z" />
+        </svg>
+      </a>
+      <a className="circle glass" href={'mailto:' + email} aria-label="Email">
+        <Mail />
+      </a>
+    </div>
+  );
+}
+export function Footer() {
+  return (
+    <footer className="wrap">
+      <span>© {new Date().getFullYear()} Eshwar Chowdary T</span>
+      <div className="foot-links">
+        <a href="#education">Education</a>
+        <a href="#certifications">Certifications</a>
+        <a href="#contact">Contact</a>
       </div>
-
-      <div className="footer-divider" />
-      <p className="footer-copy">
-        © {year} Eshwar Chowdary T — Crafted with ❤️ using React &amp; TypeScript
-      </p>
+      <a href="#home">
+        Back to top <ArrowUp size={16} />
+      </a>
     </footer>
   );
 }

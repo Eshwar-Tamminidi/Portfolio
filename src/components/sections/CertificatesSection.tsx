@@ -1,171 +1,328 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { certificates, Certificate } from '@/data/certificates';
+import { useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Expand,
+  ExternalLink,
+  LayoutGrid,
+  GalleryHorizontalEnd,
+  Search,
+  X,
+} from 'lucide-react';
+import { certificates, type Certificate } from '../../data/certificates';
+import { glassLight } from '../ui/glass-light';
+import './certificates.css';
+
+const categories = ['All', ...new Set(certificates.map((c) => c.category))];
+const preview = (cert: Certificate) =>
+  cert.type === 'pdf' ? `/assets/credentials/${cert.id}.webp` : cert.filePath;
+const thumbnail = (cert: Certificate) => `/assets/credentials/${cert.id}-thumb.webp`;
+
+// Open with the Google Cloud certificate and keep the gallery circular.
+const first = Math.max(
+  0,
+  certificates.findIndex((c) => c.id === 'gen-ai-google-cloud'),
+);
+const collection = [...certificates.slice(first), ...certificates.slice(0, first)];
+const count = collection.length;
+const wrap = (n: number) => (n + count) % count;
+
+function Showcase({
+  position,
+  select,
+  open,
+}: {
+  position: number;
+  select: (index: number) => void;
+  open: (index: number) => void;
+}) {
+  const current = collection[position];
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const move = (dir: number) => select(wrap(position + dir));
+
+  return (
+    <div
+      className="showcase"
+      role="group"
+      aria-roledescription="carousel"
+      aria-label="Certificates"
+      onKeyDown={(event) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const next = wrap(position + (event.key === 'ArrowLeft' ? -1 : 1));
+        if (document.activeElement?.classList.contains('cert-frame')) {
+          event.currentTarget
+            .querySelector<HTMLButtonElement>(`[data-index="${next}"]`)
+            ?.focus({ preventScroll: true });
+        }
+        select(next);
+      }}
+    >
+      <div
+        className="cert-stage"
+        onTouchStart={(event) => {
+          const t = event.touches[0];
+          touch.current = event.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+        }}
+        onTouchCancel={() => {
+          touch.current = null;
+        }}
+        onTouchEnd={(event) => {
+          if (!touch.current) return;
+          const t = event.changedTouches[0];
+          const dx = t.clientX - touch.current.x;
+          const dy = t.clientY - touch.current.y;
+          touch.current = null;
+          if (Math.abs(dx) > Math.max(35, 1.5 * Math.abs(dy))) move(dx < 0 ? 1 : -1);
+        }}
+      >
+        {collection.map((cert, i) => {
+          // One hidden frame at each edge lets a new card enter as the old one leaves.
+          const offset = wrap(i - position + Math.floor(count / 2)) - Math.floor(count / 2);
+          if (Math.abs(offset) > 3) return null;
+          const front = offset === 0;
+          return (
+            <button
+              className="cert-frame"
+              key={cert.id}
+              data-index={i}
+              data-offset={offset}
+              aria-label={`${front ? 'Enlarge' : 'Show'} ${cert.title}`}
+              aria-haspopup={front ? 'dialog' : undefined}
+              aria-hidden={Math.abs(offset) > 2}
+              tabIndex={front ? 0 : -1}
+              onClick={() => (front ? open(i) : select(i))}
+              {...glassLight}
+            >
+              <span className="cert-pane">
+                <img src={thumbnail(cert)} loading="lazy" alt="" draggable={false} />
+                {front && <img src={preview(cert)} loading="lazy" alt="" draggable={false} />}
+              </span>
+              {front && (
+                <span className="cert-expand">
+                  <Expand size={17} />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <div className="cert-controls">
+        <button className="glass circle" aria-label="Previous certificate" onClick={() => move(-1)}>
+          <ChevronLeft />
+        </button>
+        <div aria-live="polite" aria-atomic="true" className="cert-caption">
+          <div key={current.id}>
+            <h3>{current.title}</h3>
+            <p>
+              {current.issuer} <span>·</span> {current.date}
+            </p>
+          </div>
+        </div>
+        <button className="glass circle" aria-label="Next certificate" onClick={() => move(1)}>
+          <ChevronRight />
+        </button>
+      </div>
+      <div className="cert-progress" aria-hidden="true">
+        <span>{String(position + 1).padStart(2, '0')}</span>
+        <div>
+          {collection.map((cert, i) => (
+            <i key={cert.id} className={position === i ? 'current' : ''} />
+          ))}
+        </div>
+        <span>{count}</span>
+      </div>
+    </div>
+  );
+}
 
 export function CertificatesSection() {
-  const [selectedCert, setSelectedCert] = useState<Certificate | null>(null);
-
-  // Pick 6 featured certificates for the main page
-  const featuredIds = [
-    'aws-certified-2022',
-    'gen-ai-google-cloud',
-    'infosys-internship',
-    'hackerrank-java',
-    'dsa-java',
-    'paper-publication',
-  ];
-  const featuredCertificates = certificates.filter((c) => featuredIds.includes(c.id));
-
-  const handleNext = () => {
-    if (!selectedCert) return;
-    const currentIndex = certificates.findIndex((c) => c.id === selectedCert.id);
-    const nextIndex = (currentIndex + 1) % certificates.length;
-    setSelectedCert(certificates[nextIndex]);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [index, setIndex] = useState<number | null>(null);
+  const [position, setPosition] = useState(0);
+  const [grid, setGrid] = useState(false);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('All');
+  const search = query.trim().toLowerCase();
+  const filtered = grid && (!!search || category !== 'All');
+  const matches = !filtered
+    ? collection
+    : collection.filter(
+        (c) =>
+          (category === 'All' || c.category === category) &&
+          [c.title, c.issuer, c.date, c.category, ...c.tags]
+            .join(' ')
+            .toLowerCase()
+            .includes(search),
+      );
+  const active = index === null ? null : matches[index];
+  const open = (i: number) => {
+    setIndex(i);
+    dialog.current?.showModal();
   };
-
-  const handlePrev = () => {
-    if (!selectedCert) return;
-    const currentIndex = certificates.findIndex((c) => c.id === selectedCert.id);
-    const prevIndex = (currentIndex - 1 + certificates.length) % certificates.length;
-    setSelectedCert(certificates[prevIndex]);
+  const turn = (dir: number) => {
+    if (index !== null) {
+      const next = (index + matches.length + dir) % matches.length;
+      setIndex(next);
+      if (!grid) setPosition(next);
+    }
   };
 
   return (
-    <section className="certificates-section" id="certifications">
-      <div className="section-header-container">
-        <p className="skills-eyebrow">Credentials &amp; Recognition</p>
-        <h2 className="skills-title">Certifications &amp; Achievements</h2>
-        <p className="section-description">
-          Click any card below to view the official certificate document.
-        </p>
-      </div>
-
-      <div className="featured-certs-grid">
-        {featuredCertificates.map((cert, index) => (
-          <motion.div
-            key={cert.id}
-            className="home-cert-card"
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: index * 0.07, duration: 0.45 }}
-            onClick={() => setSelectedCert(cert)}
-          >
-            <div className="home-cert-header">
-              <div
-                className="home-cert-icon"
-                style={{ background: cert.color + '22', color: cert.color, borderColor: cert.color + '44' }}
-              >
-                {cert.icon}
-              </div>
-              <span className="home-cert-category" style={{ color: cert.color }}>
-                {cert.category}
-              </span>
-            </div>
-
-            <h3 className="home-cert-title">{cert.title}</h3>
-            <p className="home-cert-issuer">{cert.issuer}</p>
-
-            <div className="home-cert-footer">
-              <span className="home-cert-date">📅 {cert.date}</span>
-              <span className="home-cert-hint" style={{ color: cert.color }}>
-                Click to view ↗
-              </span>
-            </div>
-          </motion.div>
-        ))}
-      </div>
-
-      <div className="certs-action-banner">
-        <div className="certs-banner-text">
-          <h3>View All {certificates.length} Certifications</h3>
-          <p>Explore full credentials across cloud, AI, databases, backend, and computer science.</p>
+    <section className="wrap chapter reveal" id="certifications" aria-labelledby="cert-title">
+      <div className="cert-heading">
+        <div>
+          <p className="label">Credentials</p>
+          <h2 id="cert-title">
+            Certifications<span>.</span>
+          </h2>
         </div>
-        <Link to="/certifications" className="certs-banner-btn">
-          Explore All {certificates.length} Credentials →
-        </Link>
+        <button
+          className="cert-toggle pill glass"
+          aria-controls="certificate-list"
+          aria-expanded={grid}
+          onClick={() => setGrid(!grid)}
+        >
+          {grid ? (
+            <>
+              <GalleryHorizontalEnd />
+              Gallery
+            </>
+          ) : (
+            <>
+              <LayoutGrid />
+              View all {count}
+            </>
+          )}
+        </button>
       </div>
-
-      {/* Direct Interactive Modal Viewer */}
-      <AnimatePresence>
-        {selectedCert && (
-          <div className="cert-modal-backdrop" onClick={() => setSelectedCert(null)}>
-            <motion.div
-              className="cert-modal-container"
-              initial={{ opacity: 0, scale: 0.92, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.92, y: 20 }}
-              transition={{ duration: 0.25, ease: [0.23, 0.86, 0.39, 0.96] }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Modal Header */}
-              <div className="cert-modal-header">
-                <div className="cert-modal-title-wrap">
-                  <span className="cert-modal-icon">{selectedCert.icon}</span>
-                  <div>
-                    <h3 className="cert-modal-title">{selectedCert.title}</h3>
-                    <p className="cert-modal-subtitle">
-                      {selectedCert.issuer} • <span style={{ color: selectedCert.color }}>{selectedCert.category}</span>
-                    </p>
-                  </div>
-                </div>
+      <div id="certificate-list">
+        {grid ? (
+          <>
+            <div className="filters">
+              <div className="cert-search">
+                <Search aria-hidden="true" size={18} />
+                <input
+                  type="search"
+                  aria-label="Search certificates"
+                  placeholder="Search certificates"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              <select
+                aria-label="Category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {c === 'All' ? 'All fields' : c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {filtered && (
+              <div className="filter-status">
+                <span role="status">
+                  {matches.length
+                    ? `${matches.length} of ${count} certificates`
+                    : 'No matching certificates'}
+                </span>
                 <button
-                  type="button"
-                  className="cert-modal-close"
-                  onClick={() => setSelectedCert(null)}
-                  aria-label="Close viewer"
+                  className="link"
+                  onClick={() => {
+                    setQuery('');
+                    setCategory('All');
+                  }}
                 >
-                  ✕
+                  Reset filters
                 </button>
               </div>
-
-              {/* Document/Image Viewer */}
-              <div className="cert-modal-viewer">
-                {selectedCert.type === 'pdf' ? (
-                  <div className="pdf-iframe-container">
-                    <iframe
-                      src={`${selectedCert.filePath}#toolbar=1&navpanes=0&view=FitH`}
-                      title={selectedCert.title}
-                      className="pdf-iframe"
-                    />
-                  </div>
-                ) : (
-                  <div className="img-preview-container">
-                    <img
-                      src={selectedCert.filePath}
-                      alt={selectedCert.title}
-                      className="img-preview"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Modal Footer Controls */}
-              <div className="cert-modal-footer">
-                <div className="cert-modal-nav">
-                  <button type="button" className="modal-nav-btn" onClick={handlePrev}>
-                    ← Previous
-                  </button>
-                  <button type="button" className="modal-nav-btn" onClick={handleNext}>
-                    Next →
-                  </button>
-                </div>
-                <div className="cert-modal-actions">
-                  <a
-                    href={selectedCert.filePath}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="modal-action-btn primary"
-                  >
-                    Open in New Tab ↗
-                  </a>
-                </div>
-              </div>
-            </motion.div>
-          </div>
+            )}
+            <div className="cert-list">
+              {matches.map((cert, i) => (
+                <button
+                  key={cert.id}
+                  className="cert-row glass"
+                  {...glassLight}
+                  aria-haspopup="dialog"
+                  onClick={() => open(i)}
+                >
+                  <img loading="lazy" src={thumbnail(cert)} alt="" />
+                  <strong>{cert.title}</strong>
+                  <small>
+                    {cert.issuer} · {cert.date}
+                  </small>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <Showcase position={position} select={setPosition} open={open} />
         )}
-      </AnimatePresence>
+      </div>
+      <dialog
+        className="viewer"
+        ref={dialog}
+        aria-label="Certificate preview"
+        onClose={() => {
+          setIndex(null);
+          if (!grid)
+            document
+              .querySelector<HTMLButtonElement>('.cert-frame[data-offset="0"]')
+              ?.focus({ preventScroll: true });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft') turn(-1);
+          if (e.key === 'ArrowRight') turn(1);
+        }}
+        onClick={(e) => {
+          if (e.target === dialog.current) dialog.current.close();
+        }}
+      >
+        <article>
+          <div>
+            <strong aria-live="polite">{active?.title}</strong>
+            <button
+              className="circle"
+              aria-label="Close preview"
+              onClick={() => dialog.current?.close()}
+            >
+              <X />
+            </button>
+          </div>
+          {active && <img key={active.id} src={preview(active)} alt={active.title} />}
+          <div>
+            <button
+              className="circle glass"
+              aria-label="Previous"
+              disabled={matches.length < 2}
+              onClick={() => turn(-1)}
+            >
+              <ArrowLeft />
+            </button>
+            <span>
+              {(index ?? 0) + 1} / {matches.length}
+            </span>
+            <button
+              className="circle glass"
+              aria-label="Next"
+              disabled={matches.length < 2}
+              onClick={() => turn(1)}
+            >
+              <ArrowRight />
+            </button>
+            {active && (
+              <a className="link" href={active.filePath} target="_blank" rel="noreferrer">
+                Open file <ExternalLink size={16} />
+              </a>
+            )}
+          </div>
+        </article>
+      </dialog>
     </section>
   );
 }
