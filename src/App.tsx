@@ -28,9 +28,15 @@ function Portfolio({ light, toggle }: { light: boolean; toggle: () => void }) {
   }, []);
   useEffect(() => {
     document.documentElement.dataset.motion = still ? 'off' : 'on';
+    const journey = document.querySelector('.journey')!;
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) entry.target.classList.toggle('visible', entry.isIntersecting);
+        // Keep the same timing through the entire entrance even when a swipe ends.
+        const fast = journey.hasAttribute('data-fast');
+        for (const entry of entries) {
+          entry.target.classList.toggle('quick-entry', fast && entry.isIntersecting);
+          entry.target.classList.toggle('visible', entry.isIntersecting);
+        }
       },
       { rootMargin: '-5% 0px -9% 0px' },
     );

@@ -60,7 +60,27 @@ const columns = 289,
   rows = 1371,
   spacing = 0.4;
 const vertices = new Float32Array(columns * rows * 3);
-const triangles = new Uint32Array((rows - 1) * (columns - 1) * 6);
+// Both index sets reference the very same height samples. Keep them in one
+// buffer so changing scroll speed never uploads or rebuilds a mesh.
+const fullCapacity = (rows - 1) * (columns - 1) * 6;
+const triangles = new Uint32Array(fullCapacity + fullCapacity / 4);
+function cell(at: number, k: number, step: number) {
+  const next = k + step * columns;
+  if (
+    vertices[3 * k + 1] < 0 &&
+    vertices[3 * (k + step) + 1] < 0 &&
+    vertices[3 * next + 1] < 0 &&
+    vertices[3 * (next + step) + 1] < 0
+  )
+    return at;
+  triangles[at++] = k;
+  triangles[at++] = next;
+  triangles[at++] = k + step;
+  triangles[at++] = k + step;
+  triangles[at++] = next;
+  triangles[at++] = next + step;
+  return at;
+}
 // Group both the ground and the trees into contiguous patches for camera culling.
 const span = 16;
 const across = (columns - 1) / span;
@@ -95,14 +115,24 @@ for (let row = 0; row < rows; row++) {
   }
 }
 const pines = new Float32Array(trees.reduce((n, t) => n + t.length, 0));
+// During a flick the five tiers of each pine share one silhouette triangle.
+const treeIndices = new Uint32Array(pines.length / 15);
+for (let i = 0; i < treeIndices.length; i += 3) {
+  const base = i * 5;
+  treeIndices[i] = base;
+  treeIndices[i + 1] = base + 1;
+  treeIndices[i + 2] = base + 14;
+}
 let n = 0,
+  coarse = fullCapacity,
   pine = 0;
 const patches = [];
 for (let row = 0; row < rows - 1; row += span) {
   const end = Math.min(rows - 1, row + span);
   for (let col = 0; col < columns - 1; col += span) {
     const forest = trees[(row / span) * across + col / span];
-    const first = n;
+    const first = n,
+      coarseFirst = coarse;
     let left = Infinity,
       right = -Infinity,
       top = 0;
@@ -114,22 +144,8 @@ for (let row = 0; row < rows - 1; row += span) {
       for (let k = base; k <= base + span; k++) {
         top = Math.max(top, vertices[3 * k + 1]);
         if (r === end || k === base + span) continue;
-        const next = k + columns;
-        // The fragment shader clips at sea level. Entirely submerged cells
-        // never contribute to either the camera or its reflection.
-        if (
-          vertices[3 * k + 1] < 0 &&
-          vertices[3 * k + 4] < 0 &&
-          vertices[3 * next + 1] < 0 &&
-          vertices[3 * next + 4] < 0
-        )
-          continue;
-        triangles[n++] = k;
-        triangles[n++] = next;
-        triangles[n++] = k + 1;
-        triangles[n++] = k + 1;
-        triangles[n++] = next;
-        triangles[n++] = next + 1;
+        n = cell(n, k, 1);
+        if (r % 2 === 0 && (k - base) % 2 === 0) coarse = cell(coarse, k, 2);
       }
     }
     pines.set(forest, pine);
@@ -142,6 +158,8 @@ for (let row = 0; row < rows - 1; row += span) {
       far: end * spacing,
       first,
       end: n,
+      coarseFirst,
+      coarseEnd: coarse,
       firstPine: pine / 3,
       endPine: (pine + forest.length) / 3,
     });
@@ -150,7 +168,8 @@ for (let row = 0; row < rows - 1; row += span) {
 }
 const data = {
   vertices,
-  triangles: triangles.subarray(0, n),
+  triangles: triangles.subarray(0, coarse),
+  treeIndices,
   pines,
   patches,
   columns,
@@ -159,6 +178,6 @@ const data = {
   noise,
 };
 self.postMessage(data, {
-  transfer: [vertices.buffer, triangles.buffer, pines.buffer, noise.buffer],
+  transfer: [vertices.buffer, triangles.buffer, pines.buffer, treeIndices.buffer, noise.buffer],
 });
 export type Terrain = typeof data;

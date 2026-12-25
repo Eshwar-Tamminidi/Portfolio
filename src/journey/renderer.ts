@@ -78,7 +78,7 @@ export function createRenderer(
     return vao;
   }
   const terrainMesh = mesh(terrain.vertices, terrain.triangles);
-  const forestMesh = mesh(terrain.pines);
+  const forestMesh = mesh(terrain.pines, terrain.treeIndices);
   function texture(unit: number, wrap: number) {
     const tex = gl.createTexture();
     cleanups.push(() => gl.deleteTexture(tex));
@@ -124,19 +124,21 @@ export function createRenderer(
   }
   // Batch adjacent visible patches into a single draw call per mesh.
   const visible: Terrain['patches'] = [];
-  function drawPatches(forest: boolean) {
+  function drawPatches(forest: boolean, fast: boolean) {
     gl.uniform1i(land.uniforms.pine, forest ? 1 : 0);
     gl.bindVertexArray(forest ? forestMesh : terrainMesh);
     let start = 0,
       end = 0;
     function flush() {
       if (end === start) return;
-      if (forest) gl.drawArrays(gl.TRIANGLES, start, end - start);
+      if (forest && fast)
+        gl.drawElements(gl.TRIANGLES, (end - start) / 5, gl.UNSIGNED_INT, (start / 5) * 4);
+      else if (forest) gl.drawArrays(gl.TRIANGLES, start, end - start);
       else gl.drawElements(gl.TRIANGLES, end - start, gl.UNSIGNED_INT, start * 4);
     }
     for (const patch of visible) {
-      const first = forest ? patch.firstPine : patch.first;
-      const last = forest ? patch.endPine : patch.end;
+      const first = forest ? patch.firstPine : fast ? patch.coarseFirst : patch.first;
+      const last = forest ? patch.endPine : fast ? patch.coarseEnd : patch.end;
       if (first === last) continue;
       if (first !== end) {
         flush();
@@ -146,7 +148,7 @@ export function createRenderer(
     }
     flush();
   }
-  function draw(t: number) {
+  function draw(t: number, fast: boolean) {
     resize();
     const { x, y, z, pitch, yaw, bank } = camera(t);
     const cy = Math.cos(yaw),
@@ -224,8 +226,8 @@ export function createRenderer(
       }
       gl.depthFunc(gl.LESS);
       uniforms(land, mirror);
-      drawPatches(false);
-      drawPatches(true);
+      drawPatches(false, fast);
+      drawPatches(true, fast);
       // The sky triangle sits at the far plane. Drawing it last lets depth
       // testing reject the expensive sky/water shader behind the mountains.
       gl.depthFunc(gl.LEQUAL);

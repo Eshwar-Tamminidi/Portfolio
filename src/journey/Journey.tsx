@@ -13,7 +13,7 @@ export function Journey({ still }: { still: boolean }) {
       frame = 0,
       last = -1,
       disposed = false;
-    let renderer: { draw: (at: number) => void; dispose: () => void } | undefined;
+    let renderer: { draw: (at: number, fast: boolean) => void; dispose: () => void } | undefined;
     let worker: Worker | undefined;
     let terrain: Terrain | undefined;
     const gl = still
@@ -28,14 +28,27 @@ export function Journey({ still }: { still: boolean }) {
     let width = innerWidth,
       height = innerHeight;
     let moving = false,
-      settleTimer = 0;
+      fast = false,
+      previousY = scrollY,
+      previousTime = 0,
+      settleTimer = 0,
+      restoreFrame = 0;
+    function setFast(value: boolean) {
+      if (value === fast) return;
+      fast = value;
+      root.toggleAttribute('data-fast', fast);
+    }
 
     // Only the backdrop changes resolution. Text, glass and layout remain at
     // native resolution and the same camera pose is redrawn once at rest.
     function resizeScene() {
-      const scale = moving
-        ? Math.min(0.9, Math.sqrt(300000 / (width * height)))
-        : Math.min(devicePixelRatio, 1.5, Math.sqrt(1360000 / (width * height)));
+      const pixels = width * height;
+      let scale = Math.min(devicePixelRatio, 1.5, Math.sqrt(1360000 / pixels));
+      if (fast) {
+        scale = mobile.matches
+          ? Math.min(0.6, Math.sqrt(140000 / pixels))
+          : Math.min(0.8, Math.sqrt(480000 / pixels));
+      } else if (moving) scale = Math.min(0.9, Math.sqrt(300000 / pixels));
       const w = Math.round(width * scale),
         h = Math.round(height * scale);
       if (w !== canvas.width || h !== canvas.height) {
@@ -44,18 +57,37 @@ export function Journey({ still }: { still: boolean }) {
       }
     }
     function settle() {
+      restoreFrame = 0;
+      setFast(false);
       moving = false;
+      previousTime = 0;
       if (height !== innerHeight || width !== innerWidth) measure();
       else {
         last = -1;
         request();
       }
     }
+    function deferRestore() {
+      clearTimeout(settleTimer);
+      cancelAnimationFrame(restoreFrame);
+      // Give the browser a chance to dispatch queued scroll events before
+      // restoring full detail, even if the last frame missed its deadline.
+      settleTimer = window.setTimeout(() => {
+        restoreFrame = requestAnimationFrame(settle);
+      }, 180);
+    }
     function scroll() {
-      if (!still && mobile.matches) {
-        moving = true;
-        clearTimeout(settleTimer);
-        settleTimer = window.setTimeout(settle, 180);
+      if (!still) {
+        const now = performance.now();
+        const y = scrollY;
+        // Large jumps also count as flicks when a slow device delivers events
+        // in batches. Hold this mode through reversals until scrolling stops.
+        const elapsed = previousTime ? Math.max(8, Math.min(40, now - previousTime)) : 16;
+        if (Math.abs(y - previousY) > elapsed * (mobile.matches ? 1.1 : 2)) setFast(true);
+        previousY = y;
+        previousTime = now;
+        moving = mobile.matches;
+        if (moving || fast) deferRestore();
       }
       request();
     }
@@ -63,8 +95,7 @@ export function Journey({ still }: { still: boolean }) {
       // Mobile browser bars change the viewport height many times per swipe.
       // Let CSS fill the viewport until the final size is known.
       if (mobile.matches && width === innerWidth && !still) {
-        clearTimeout(settleTimer);
-        settleTimer = window.setTimeout(settle, 180);
+        deferRestore();
       } else measure();
     }
     function position() {
@@ -88,7 +119,7 @@ export function Journey({ still }: { still: boolean }) {
       last = t;
       if (renderer && t > 0.012) {
         resizeScene();
-        renderer.draw(t);
+        renderer.draw(t, fast);
       }
       // Beyond the opening transition the opaque 3D scene covers the lake.
       if (renderer && t >= 0.75 && previous >= 0.75) return;
@@ -189,6 +220,8 @@ export function Journey({ still }: { still: boolean }) {
       disposed = true;
       cancelAnimationFrame(frame);
       clearTimeout(settleTimer);
+      cancelAnimationFrame(restoreFrame);
+      setFast(false);
       worker?.terminate();
       renderer?.dispose();
       canvas.style.opacity = '0';

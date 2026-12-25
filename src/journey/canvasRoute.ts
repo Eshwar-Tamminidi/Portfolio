@@ -9,7 +9,7 @@ export function createFallback(
   photo: HTMLImageElement,
 ) {
   const { vertices, columns, rows, spacing } = terrain;
-  function draw(t: number) {
+  function draw(t: number, fast: boolean) {
     const { width: w, height: h } = ctx.canvas;
     const { x, y, z, pitch, yaw, bank } = camera(t);
     const f = h / (2 * (0.57 + 0.2 * clamp(1 - w / h)));
@@ -40,14 +40,14 @@ export function createFallback(
     const cy = Math.cos(yaw);
     const first = Math.max(0, Math.floor(z / spacing));
     const far = Math.min(rows - 1, first + 275);
-    const step = 3;
+    const step = fast ? 6 : 3;
     for (let row = far - (far % step); row > first; row -= step) {
       const depth = row * spacing - z;
       const haze = clamp(depth / 100);
       const seaLevel = (f * y) / depth;
       const ridge = new Path2D();
       ridge.moveTo(-w * 2, seaLevel);
-      for (let col = 0; col < columns; col += 2) {
+      for (let col = 0; col < columns; col += fast ? 4 : 2) {
         const j = (row * columns + col) * 3;
         const dx = vertices[j] - x;
         const sx = f * (dx / depth - Math.tan(yaw)) * cy;
