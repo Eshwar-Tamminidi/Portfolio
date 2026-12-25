@@ -18,8 +18,55 @@ export function Journey({ still }: { still: boolean }) {
     let terrain: Terrain | undefined;
     const gl = still
       ? null
-      : canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' });
+      : canvas.getContext('webgl2', {
+          alpha: false,
+          antialias: false,
+          powerPreference: 'low-power',
+        });
 
+    const mobile = matchMedia('(pointer: coarse), (max-width: 740px)');
+    let width = innerWidth,
+      height = innerHeight;
+    let moving = false,
+      settleTimer = 0;
+
+    // Only the backdrop changes resolution. Text, glass and layout remain at
+    // native resolution and the same camera pose is redrawn once at rest.
+    function resizeScene() {
+      const scale = moving
+        ? Math.min(0.9, Math.sqrt(300000 / (width * height)))
+        : Math.min(devicePixelRatio, 1.5, Math.sqrt(1360000 / (width * height)));
+      const w = Math.round(width * scale),
+        h = Math.round(height * scale);
+      if (w !== canvas.width || h !== canvas.height) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+    }
+    function settle() {
+      moving = false;
+      if (height !== innerHeight || width !== innerWidth) measure();
+      else {
+        last = -1;
+        request();
+      }
+    }
+    function scroll() {
+      if (!still && mobile.matches) {
+        moving = true;
+        clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(settle, 180);
+      }
+      request();
+    }
+    function resize() {
+      // Mobile browser bars change the viewport height many times per swipe.
+      // Let CSS fill the viewport until the final size is known.
+      if (mobile.matches && width === innerWidth && !still) {
+        clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(settle, 180);
+      } else measure();
+    }
     function position() {
       const top = Math.max(0, window.scrollY);
       let i = 0;
@@ -37,14 +84,20 @@ export function Journey({ still }: { still: boolean }) {
       if (disposed || document.hidden) return;
       const t = position();
       if (t === last) return;
+      const previous = last;
       last = t;
+      if (renderer && t > 0.012) {
+        resizeScene();
+        renderer.draw(t);
+      }
+      // Beyond the opening transition the opaque 3D scene covers the lake.
+      if (renderer && t >= 0.75 && previous >= 0.75) return;
       const depth = still ? 0 : smooth(0, 0.74, t);
       root.style.setProperty('--depart', String(depth));
       root.style.setProperty('--shade', String(smooth(0.05, 0.75, t)));
       if (renderer) {
-        if (t > 0) renderer.draw(t);
         const approach = Math.min(t, 0.39);
-        const verticalFov = 0.57 + 0.2 * clamp(1 - innerWidth / innerHeight);
+        const verticalFov = 0.57 + 0.2 * clamp(1 - width / height);
         const waterline = 0.5 - Math.tan(camera(approach).pitch) / (2 * verticalFov);
         // Keep the new water plane and the opening photograph on one horizon.
         root.style.setProperty(
@@ -68,7 +121,8 @@ export function Journey({ still }: { still: boolean }) {
       if (!frame) frame = requestAnimationFrame(render);
     }
     function measure() {
-      const height = innerHeight;
+      width = innerWidth;
+      height = innerHeight;
       const max = Math.max(0, document.documentElement.scrollHeight - height);
       frames = sections.map((el, i) => {
         if (!i) return 0;
@@ -84,13 +138,6 @@ export function Journey({ still }: { still: boolean }) {
         frames[i] = Math.min(frames[i], frames[i + 1] - step);
       }
       if (frames.at(-1)! < max) frames.push(max);
-      const scale = Math.min(devicePixelRatio, 1.5, Math.sqrt(1360000 / (innerWidth * height)));
-      const w = Math.round(innerWidth * scale),
-        h = Math.round(height * scale);
-      if (w !== canvas.width || h !== canvas.height) {
-        canvas.width = w;
-        canvas.height = h;
-      }
       last = -1;
       request();
     }
@@ -134,21 +181,22 @@ export function Journey({ still }: { still: boolean }) {
     const observer = new ResizeObserver(measure);
     sections.forEach((el) => observer.observe(el));
     observer.observe(document.body);
-    window.addEventListener('scroll', request, { passive: true });
-    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', scroll, { passive: true });
+    window.addEventListener('resize', resize);
     document.addEventListener('visibilitychange', request);
     measure();
     return () => {
       disposed = true;
       cancelAnimationFrame(frame);
+      clearTimeout(settleTimer);
       worker?.terminate();
       renderer?.dispose();
       canvas.style.opacity = '0';
       observer.disconnect();
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', initialize);
-      window.removeEventListener('scroll', request);
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', scroll);
+      window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', request);
     };
   }, [still]);

@@ -31,3 +31,5 @@ The hero loads its local WebGL module after the landscape decodes. Sphere normal
 The portfolio uses native scrolling. `src/journey/Journey.tsx` measures the sections and maps their anchor positions to a single reversible flight. Change the control points in `route.ts` to adjust the path and camera angles. The opening lake leads to a forested inlet, a passage under the aurora, a mountain valley, a summit above the clouds and a descent to the open sea.
 
 A Web Worker builds the terrain once. The WebGL 2 renderer draws a reflected view into a smaller buffer and samples it on the water. It redraws when the scroll position or viewport changes. A Canvas 2D renderer projects the same elevation data when WebGL 2 is disabled. Turning motion off keeps the original lake still and skips terrain generation.
+
+The worker groups terrain and trees into patches. Each frame draws only the patches within the camera or reflection view. On touch devices and narrow screens the landscape uses a smaller drawing buffer during scrolling, then returns to its normal resolution after 180 ms of inactivity. The camera follows the same path at both resolutions.

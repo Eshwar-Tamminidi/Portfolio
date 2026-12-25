@@ -61,8 +61,10 @@ const columns = 289,
   spacing = 0.4;
 const vertices = new Float32Array(columns * rows * 3);
 const triangles = new Uint32Array((rows - 1) * (columns - 1) * 6);
-const trees: number[] = [];
-let n = 0;
+// Group both the ground and the trees into contiguous patches for camera culling.
+const span = 16;
+const across = (columns - 1) / span;
+const trees = Array.from({ length: Math.ceil((rows - 1) / span) * across }, () => [] as number[]);
 for (let row = 0; row < rows; row++) {
   const z = row * spacing;
   for (let col = 0; col < columns; col++) {
@@ -73,14 +75,6 @@ for (let row = 0; row < rows; row++) {
     vertices[k * 3] = x;
     vertices[k * 3 + 1] = y;
     vertices[k * 3 + 2] = z;
-    if (col < columns - 1 && row < rows - 1) {
-      triangles[n++] = k;
-      triangles[n++] = k + columns;
-      triangles[n++] = k + 1;
-      triangles[n++] = k + 1;
-      triangles[n++] = k + columns;
-      triangles[n++] = k + columns + 1;
-    }
     if (
       y > 0.14 &&
       y < 7 &&
@@ -88,16 +82,83 @@ for (let row = 0; row < rows; row++) {
       value(x * 0.24, z * 0.23) > 0.35 &&
       (z < 88 || z > 260)
     ) {
+      const tile =
+        Math.floor(Math.min(row, rows - 2) / span) * across +
+        Math.floor(Math.min(col, columns - 2) / span);
       const h = 0.35 + random() * 0.9;
       for (let tier = 0; tier < 5; tier++) {
         const w = h * (0.205 - tier * 0.029) * (0.8 + random() * 0.38);
         const low = y + h * (tier * 0.156 - 0.065);
-        trees.push(x - w, low, z, x + w, low, z, x, low + h * 0.36, z);
+        trees[tile].push(x - w, low, z, x + w, low, z, x, low + h * 0.36, z);
       }
     }
   }
 }
-const pines = new Float32Array(trees);
-const data = { vertices, triangles, pines, columns, rows, spacing, noise };
-self.postMessage(data, { transfer: [vertices.buffer, triangles.buffer, pines.buffer, noise.buffer] });
+const pines = new Float32Array(trees.reduce((n, t) => n + t.length, 0));
+let n = 0,
+  pine = 0;
+const patches = [];
+for (let row = 0; row < rows - 1; row += span) {
+  const end = Math.min(rows - 1, row + span);
+  for (let col = 0; col < columns - 1; col += span) {
+    const forest = trees[(row / span) * across + col / span];
+    const first = n;
+    let left = Infinity,
+      right = -Infinity,
+      top = 0;
+    for (let r = row; r <= end; r++) {
+      // Each row runs monotonically from the left bank to the right.
+      const base = r * columns + col;
+      left = Math.min(left, vertices[3 * base]);
+      right = Math.max(right, vertices[3 * (base + span)]);
+      for (let k = base; k <= base + span; k++) {
+        top = Math.max(top, vertices[3 * k + 1]);
+        if (r === end || k === base + span) continue;
+        const next = k + columns;
+        // The fragment shader clips at sea level. Entirely submerged cells
+        // never contribute to either the camera or its reflection.
+        if (
+          vertices[3 * k + 1] < 0 &&
+          vertices[3 * k + 4] < 0 &&
+          vertices[3 * next + 1] < 0 &&
+          vertices[3 * next + 4] < 0
+        )
+          continue;
+        triangles[n++] = k;
+        triangles[n++] = next;
+        triangles[n++] = k + 1;
+        triangles[n++] = k + 1;
+        triangles[n++] = next;
+        triangles[n++] = next + 1;
+      }
+    }
+    pines.set(forest, pine);
+    // Include tree crowns and the widest branches in the patch bounds.
+    patches.push({
+      left: left - 0.4,
+      right: right + 0.4,
+      top: top + 1.5,
+      near: row * spacing,
+      far: end * spacing,
+      first,
+      end: n,
+      firstPine: pine / 3,
+      endPine: (pine + forest.length) / 3,
+    });
+    pine += forest.length;
+  }
+}
+const data = {
+  vertices,
+  triangles: triangles.subarray(0, n),
+  pines,
+  patches,
+  columns,
+  rows,
+  spacing,
+  noise,
+};
+self.postMessage(data, {
+  transfer: [vertices.buffer, triangles.buffer, pines.buffer, noise.buffer],
+});
 export type Terrain = typeof data;

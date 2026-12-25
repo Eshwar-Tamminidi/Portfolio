@@ -40,7 +40,12 @@ void main(){
 }`;
 
 function makeGlass(canvas: HTMLCanvasElement, image: HTMLImageElement) {
-  const gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: false });
+  const gl = canvas.getContext('webgl', {
+    alpha: true,
+    antialias: false,
+    depth: false,
+    premultipliedAlpha: false,
+  });
   if (!gl) return;
   const program = gl.createProgram()!;
   for (const [type, source] of [
@@ -125,7 +130,8 @@ export function mountScene(root: HTMLElement, image: HTMLImageElement, still: bo
     y = 0,
     tx = 0,
     ty = 0,
-    visible = true;
+    visible = true,
+    heroHeight = root.offsetHeight;
   function paint(now: number) {
     frame = 0;
     if (!visible || document.hidden) return;
@@ -136,9 +142,11 @@ export function mountScene(root: HTMLElement, image: HTMLImageElement, still: bo
       const ease = 1 - Math.exp(-elapsed / 145);
       x += (tx - x) * ease;
       y += (ty - y) * ease;
-      const scroll = still ? 0 : Math.min(1, scrollY / root.offsetHeight);
-      root.style.setProperty('--px', x.toFixed(3));
-      root.style.setProperty('--py', y.toFixed(3));
+      const scroll = still ? 0 : Math.min(1, scrollY / heroHeight);
+      if (x || y) {
+        root.style.setProperty('--px', x.toFixed(3));
+        root.style.setProperty('--py', y.toFixed(3));
+      }
       root.style.setProperty('--travel', scroll.toFixed(4));
       glass?.draw(time, x, y, scroll);
     }
@@ -159,13 +167,15 @@ export function mountScene(root: HTMLElement, image: HTMLImageElement, still: bo
     visible = entry.isIntersecting;
     start();
   });
-  const resize = new ResizeObserver(() => {
-    glass?.resize();
+  const resize = new ResizeObserver((entries) => {
+    heroHeight = root.offsetHeight;
+    if (entries.some((entry) => entry.target === canvas)) glass?.resize();
     last = -100;
     start();
   });
   observer.observe(root);
   resize.observe(canvas);
+  resize.observe(root);
   if (glass) canvas.classList.add('ready');
   root.addEventListener('pointermove', move);
   root.addEventListener('pointerleave', reset);
@@ -177,6 +187,8 @@ export function mountScene(root: HTMLElement, image: HTMLImageElement, still: bo
     root.removeEventListener('pointermove', move);
     root.removeEventListener('pointerleave', reset);
     document.removeEventListener('visibilitychange', start);
+    root.style.removeProperty('--px');
+    root.style.removeProperty('--py');
     glass?.dispose();
     canvas.classList.remove('ready');
   };

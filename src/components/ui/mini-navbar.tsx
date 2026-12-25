@@ -10,15 +10,31 @@ export function Navbar({ light, toggle }: { light: boolean; toggle: () => void }
   const viewLabel = scenery ? 'Return to portfolio' : 'View landscape only';
   const [active, setActive] = useState('home');
   const header = useRef<HTMLElement>(null);
+  const progress = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const sections = Array.from(document.querySelectorAll('main section[id]'));
-    const update = () => {
-      const current = sections.filter((s) => s.getBoundingClientRect().top < innerHeight * 0.38).at(-1);
-      setActive(current?.id ?? 'home');
-      header.current?.classList.toggle('scrolled', scrollY > 40);
-      const range = document.documentElement.scrollHeight - innerHeight;
-      header.current?.style.setProperty('--progress', String(range ? scrollY / range : 0));
-    };
+    const sections = Array.from(document.querySelectorAll<HTMLElement>('main section[id]'));
+    let starts: number[] = [];
+    let pageHeight = 0;
+    let previous = -1;
+    function update() {
+      const y = scrollY;
+      const height = innerHeight;
+      let current = starts.length - 1;
+      while (current > 0 && starts[current] >= y + height * 0.38) current--;
+      if (current !== previous) {
+        previous = current;
+        setActive(sections[current]?.id ?? 'home');
+      }
+      header.current?.classList.toggle('scrolled', y > 40);
+      const fraction = Math.max(0, Math.min(1, y / Math.max(1, pageHeight - height)));
+      progress.current!.style.transform = `scaleX(${fraction})`;
+    }
+    // Read layout only when section sizes change, never for every scroll event.
+    function measure() {
+      pageHeight = document.documentElement.scrollHeight;
+      starts = sections.map((s) => s.offsetTop + (s.offsetParent as HTMLElement).offsetTop);
+      update();
+    }
     const dismiss = (e: Event) => {
       if (!header.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -28,9 +44,10 @@ export function Navbar({ light, toggle }: { light: boolean; toggle: () => void }
         setScenery(false);
       }
     };
-    update();
+    measure();
     window.addEventListener('scroll', update, { passive: true });
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(measure);
+    sections.forEach((s) => observer.observe(s));
     observer.observe(document.body);
     window.addEventListener('resize', update);
     document.addEventListener('pointerdown', dismiss);
@@ -99,6 +116,7 @@ export function Navbar({ light, toggle }: { light: boolean; toggle: () => void }
           </button>
         </div>
       </div>
+      <div className="scroll-progress" aria-hidden="true" ref={progress} />
     </header>
   );
 }

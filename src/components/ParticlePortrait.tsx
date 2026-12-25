@@ -153,10 +153,11 @@ export function ParticlePortrait({ still }: { still: boolean }) {
     const resize = new ResizeObserver(() => {
       if (!source.naturalWidth) return;
       const width = canvas.clientWidth;
-      const size = Math.round(width * Math.min(2.5, Math.max(2, devicePixelRatio)));
+      const compact = width < 340 && matchMedia('(pointer: coarse)').matches;
+      const size = Math.round(width * (compact ? 2 : Math.min(2.5, Math.max(2, devicePixelRatio))));
       if (!size || (size === canvas.width && tones.length)) return;
       canvas.width = canvas.height = size;
-      tones = sample(source, Math.max(122, Math.min(176, Math.round(width / 3))));
+      tones = sample(source, Math.max(compact ? 104 : 122, Math.min(176, Math.round(width / 3))));
       request();
     });
     source.onload = () => resize.observe(canvas);

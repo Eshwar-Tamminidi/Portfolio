@@ -186,13 +186,23 @@ header.scrolled {
   background: linear-gradient(var(--nav), color-mix(in srgb, var(--nav) 60%, transparent));
   backdrop-filter: blur(9px);
 }
-header:after {
-  content: '';
+@media (pointer: coarse) {
+  .glass,
+  .primary {
+    -webkit-backdrop-filter: blur(7px) saturate(130%);
+    backdrop-filter: blur(7px) saturate(130%);
+  }
+  header.scrolled {
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+  }
+}
+.scroll-progress {
   position: absolute;
   bottom: 0;
   width: 100%;
   height: 2px;
-  transform: scaleX(var(--progress, 0));
+  transform: scaleX(0);
   transform-origin: left;
   background: linear-gradient(90deg, #276fff, #9adbff);
   box-shadow: 0 0 10px #3988ff;
@@ -2225,7 +2235,7 @@ header[data-scenery='true'] {
   pointer-events: none;
 }
 header[data-scenery='true'] :is(.brand, nav, .controls > :not(.scenery-toggle)),
-header[data-scenery='true']:after,
+header[data-scenery='true'] .scroll-progress,
 header[data-scenery='true'] ~ :is(main, footer) {
   visibility: hidden;
   pointer-events: none;

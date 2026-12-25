@@ -19,10 +19,16 @@ function palette(t: number, index: number) {
   const a = colors[i][index],
     b = colors[i + 1][index];
   const q = smooth(0, 1, t - i);
-  return [16, 8, 0].map((shift) => (((a >> shift) & 255) * (1 - q) + ((b >> shift) & 255) * q) / 255);
+  return [16, 8, 0].map(
+    (shift) => (((a >> shift) & 255) * (1 - q) + ((b >> shift) & 255) * q) / 255,
+  );
 }
 
-export function createRenderer(gl: WebGL2RenderingContext, terrain: Terrain, photo: HTMLImageElement) {
+export function createRenderer(
+  gl: WebGL2RenderingContext,
+  terrain: Terrain,
+  photo: HTMLImageElement,
+) {
   const cleanups: (() => void)[] = [];
   function compile(vertex: string, fragment: string) {
     const program = gl.createProgram()!;
@@ -43,7 +49,8 @@ export function createRenderer(gl: WebGL2RenderingContext, terrain: Terrain, pho
     if (!gl.getProgramParameter(program, gl.LINK_STATUS))
       throw Error(gl.getProgramInfoLog(program) ?? 'Program link failed');
     const uniforms: Record<string, WebGLUniformLocation> = {};
-    for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
+    const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < count; i++) {
       const name = gl.getActiveUniform(program, i)!.name;
       uniforms[name] = gl.getUniformLocation(program, name)!;
     }
@@ -115,6 +122,30 @@ export function createRenderer(gl: WebGL2RenderingContext, terrain: Terrain, pho
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
+  // Batch adjacent visible patches into a single draw call per mesh.
+  const visible: Terrain['patches'] = [];
+  function drawPatches(forest: boolean) {
+    gl.uniform1i(land.uniforms.pine, forest ? 1 : 0);
+    gl.bindVertexArray(forest ? forestMesh : terrainMesh);
+    let start = 0,
+      end = 0;
+    function flush() {
+      if (end === start) return;
+      if (forest) gl.drawArrays(gl.TRIANGLES, start, end - start);
+      else gl.drawElements(gl.TRIANGLES, end - start, gl.UNSIGNED_INT, start * 4);
+    }
+    for (const patch of visible) {
+      const first = forest ? patch.firstPine : patch.first;
+      const last = forest ? patch.endPine : patch.end;
+      if (first === last) continue;
+      if (first !== end) {
+        flush();
+        start = first;
+      }
+      end = last;
+    }
+    flush();
+  }
   function draw(t: number) {
     resize();
     const { x, y, z, pitch, yaw, bank } = camera(t);
@@ -158,9 +189,20 @@ export function createRenderer(gl: WebGL2RenderingContext, terrain: Terrain, pho
       );
       gl.uniform1i(u.grain, 0);
     }
-    const firstRow = Math.max(0, Math.floor((z - 30) / terrain.spacing));
-    const lastRow = Math.min(terrain.rows - 1, Math.ceil((z + 134) / terrain.spacing));
-    const stride = (terrain.columns - 1) * 6;
+    // Side planes of the camera frustum in world coordinates. Test the
+    // extreme corner of each patch against each plane, including in the mirror.
+    function plane(axis: number, sign: number, extent: number) {
+      return [0, 1, 2].map((i) => pose[6 + i] * extent + sign * pose[axis + i]);
+    }
+    const horizontal = (lens * w) / h;
+    const planes = [
+      plane(0, 1, horizontal),
+      plane(0, -1, horizontal),
+      plane(3, 1, lens),
+      plane(3, -1, lens),
+    ];
+    const zenith = palette(t, 1);
+    gl.enable(gl.DEPTH_TEST);
     // The reflected pass uses the same projection so waves can sample it
     // directly at screen coordinates, even while the camera is banking.
     for (const mirror of [-1, 1]) {
@@ -169,29 +211,33 @@ export function createRenderer(gl: WebGL2RenderingContext, terrain: Terrain, pho
       gl.bindTexture(gl.TEXTURE_2D, reflect ? null : reflected);
       gl.viewport(0, 0, reflect ? rw : w, reflect ? rh : h);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.disable(gl.DEPTH_TEST);
+      visible.length = 0;
+      patches: for (const patch of terrain.patches) {
+        if (patch.far < z - 30 || patch.near > z + 134) continue;
+        for (const [a, b, c] of planes) {
+          const px = a > 0 ? patch.right : patch.left;
+          const py = b * mirror > 0 ? patch.top * mirror : 0;
+          const pz = c > 0 ? patch.far : patch.near;
+          if (a * (px - x) + b * (py - y) + c * (pz - z) < -0.001) continue patches;
+        }
+        visible.push(patch);
+      }
+      gl.depthFunc(gl.LESS);
+      uniforms(land, mirror);
+      drawPatches(false);
+      drawPatches(true);
+      // The sky triangle sits at the far plane. Drawing it last lets depth
+      // testing reject the expensive sky/water shader behind the mountains.
+      gl.depthFunc(gl.LEQUAL);
       gl.bindVertexArray(null);
       uniforms(sky, mirror);
       const u = sky.uniforms;
-      gl.uniform3fv(u.zenith, palette(t, 1));
+      gl.uniform3fv(u.zenith, zenith);
 
       gl.uniform1f(u.clock, z * 0.3);
       gl.uniform1i(u.skyline, 1);
       gl.uniform1i(u.reflection, 2);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.enable(gl.DEPTH_TEST);
-      uniforms(land, mirror);
-      gl.uniform1i(land.uniforms.pine, 0);
-      gl.bindVertexArray(terrainMesh);
-      gl.drawElements(
-        gl.TRIANGLES,
-        (lastRow - firstRow) * stride,
-        gl.UNSIGNED_INT,
-        firstRow * stride * 4,
-      );
-      gl.uniform1i(land.uniforms.pine, 1);
-      gl.bindVertexArray(forestMesh);
-      gl.drawArrays(gl.TRIANGLES, 0, terrain.pines.length / 3);
     }
   }
   return { draw, dispose: () => cleanups.forEach((cleanup) => cleanup()) };
