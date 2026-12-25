@@ -11,7 +11,7 @@ Use Node.js 22.12 or newer and run `npm ci`, then `npm run dev`. Run `npm run bu
 - Edit the profile in `src/components/Hero.tsx` and the supporting content in `src/components/sections/`.
 - The badge shows availability for work. Update that line when availability changes.
 - The CV is a separate static PDF at `public/Eshwar-Chowdary-T.pdf`. Replace it when the experience or education changes.
-- Certificate records in `src/data/certificates.ts` point to local files in `public/assets/Certificates/`. Each record has a small WebP thumbnail at `public/assets/credentials/<id>-thumb.webp`. For single-page PDFs, also render a copy at `public/assets/credentials/<id>.webp` for the in-page preview. The Open file link points to the original.
+- Certificate records in `src/data/certificates.ts` point to local files in `public/assets/Certificates/`. For each PDF or image, add a thumbnail at `public/assets/credentials/<id>-thumb.webp` and a larger preview at `public/assets/credentials/<id>.webp`. The Open file link points to the original.
 - The original portrait is preserved at `public/assets/eshwar.jpg`. The web-optimized portrait and scenery are documented in [Artwork](ARTWORK.md).
 
 ## Enquiries

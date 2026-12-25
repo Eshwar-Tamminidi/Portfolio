@@ -16,8 +16,7 @@ import { glassLight } from '../ui/glass-light';
 import './certificates.css';
 
 const categories = ['All', ...new Set(certificates.map((c) => c.category))];
-const preview = (cert: Certificate) =>
-  cert.type === 'pdf' ? `/assets/credentials/${cert.id}.webp` : cert.filePath;
+const preview = (cert: Certificate) => `/assets/credentials/${cert.id}.webp`;
 const thumbnail = (cert: Certificate) => `/assets/credentials/${cert.id}-thumb.webp`;
 
 // Open with the Google Cloud certificate and keep the gallery circular.
@@ -98,7 +97,17 @@ function Showcase({
             >
               <span className="cert-pane">
                 <img src={thumbnail(cert)} loading="lazy" alt="" draggable={false} />
-                {front && <img src={preview(cert)} loading="lazy" alt="" draggable={false} />}
+                {front && (
+                  <img
+                    src={preview(cert)}
+                    loading="lazy"
+                    decoding="async"
+                    fetchPriority="low"
+                    alt=""
+                    draggable={false}
+                    onError={(event) => { event.currentTarget.hidden = true; }}
+                  />
+                )}
               </span>
               {front && (
                 <span className="cert-expand">

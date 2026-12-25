@@ -120,8 +120,10 @@
   height: 100%;
   min-height: 0;
   object-fit: contain;
-  background: white;
   border-radius: 6px;
+}
+.cert-pane img:first-child {
+  background: white;
 }
 .cert-pane::after {
   content: '';
