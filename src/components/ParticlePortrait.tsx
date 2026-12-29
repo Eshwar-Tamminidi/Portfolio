@@ -1,191 +1,214 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
+import { portrait, smooth, timing, unit } from './animationConfig';
+import { clockReveal } from './clockReveal';
+import { particleBudget, sample } from './particleEngine';
+import { canvas2d, pointRenderer } from './pointRenderer';
 
-type Dot = {
-  x: number;
-  y: number;
-  radius: number;
-  angle: number;
-  depth: number;
-  dx: number;
-  dy: number;
-};
-
-// Sample the cutout once. Only individual circles are painted on the visible canvas.
-function sample(image: HTMLImageElement, columns: number) {
-  const grid = document.createElement('canvas');
-  const rows = Math.round(columns / 0.866);
-  grid.width = columns * 2;
-  grid.height = rows;
-  const ctx = grid.getContext('2d')!;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(image, 0, 0, grid.width, rows);
-  const { data } = ctx.getImageData(0, 0, grid.width, rows);
-  // Batch circles by shade to keep each animation frame inexpensive.
-  const tones = Array.from({ length: 64 }, (_, i) => {
-    const t = i / 63;
-    return {
-      color: `rgb(${10 + 265 * t ** 1.22} ${39 + 240 * t} ${107 + 174 * Math.sqrt(t)})`,
-      dots: [] as Dot[],
-    };
-  });
-  const step = 0.92 / columns;
-  for (let row = 0; row < rows; row++) {
-    for (let col = row % 2; col < grid.width; col += 2) {
-      const offset = 4 * (row * grid.width + col);
-      if (data[offset + 3] < 100) continue;
-      const brightness =
-        (data[offset] * 0.3 + data[offset + 1] * 0.53 + data[offset + 2] * 0.17) / 255;
-      const depth = Math.random();
-      const tone = Math.min(1, brightness * 1.27 + 0.025 * depth);
-      tones[Math.round(tone * 63)].dots.push({
-        x: 0.05 + step * (col / 2 + 0.25),
-        y: 0.06 + (0.92 * (row + 0.5)) / rows,
-        radius: step * (0.3 + 0.17 * Math.sqrt(tone) + 0.05 * depth),
-        angle: Math.random() * 2 * Math.PI,
-        depth,
-        dx: 0,
-        dy: 0,
-      });
-    }
-  }
-  return tones;
+interface Scene {
+  light: boolean;
+  setPlaying: (state: boolean) => void;
 }
 
-export function ParticlePortrait({ still }: { still: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const assembled = useRef(false);
-  useEffect(() => {
-    const canvas = ref.current!;
-    const context = canvas.getContext('2d');
-    if (!context) return;
-    const ctx = context;
-    const source = new Image();
-    source.src = '/assets/portrait.webp';
-    let tones: ReturnType<typeof sample> = [];
-    let visible = false,
-      frame = 0,
-      last = 0,
-      start = 0;
-    let pointer: { x: number; y: number } | undefined;
+// Paint the final dots once at high resolution. Scrolling and pointer movement
+// never resample the face or start another animation loop.
+export function DotPortrait({ light }: { light: boolean }) {
+  const source = useRef<HTMLImageElement>(null);
+  const surface = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const image = source.current!;
+    const canvas = surface.current!;
+    const large = matchMedia('(min-width: 941px)');
+    let disposed = false;
 
-    function request() {
-      if (visible && tones.length && !frame) frame = requestAnimationFrame(draw);
+    function paint() {
+      if (disposed) return;
+      try {
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas unavailable');
+        const side = large.matches ? 1440 : 960;
+        const dots = sample(image, large.matches ? portrait.detail.large : portrait.detail.small);
+        canvas.width = canvas.height = side;
+        dots.project(1, 0, 0, side, side, side, dots.count, light);
+        const renderer = canvas2d(ctx);
+        renderer.resize(side, side, 1, light);
+        renderer.draw(dots.points, dots.count);
+        image.hidden = true;
+        canvas.hidden = false;
+      } catch {
+        canvas.hidden = true;
+        image.hidden = false;
+      }
+    }
+
+    image.decode().then(paint, () => {
+      if (!disposed) image.hidden = false;
+    });
+    large.addEventListener('change', paint);
+    return () => {
+      disposed = true;
+      large.removeEventListener('change', paint);
+    };
+  }, [light]);
+
+  return (
+    <div className="dot-portrait" role="img" aria-label="Dot portrait of Eshwar Chowdary T">
+      <img
+        ref={source}
+        hidden
+        src={portrait.source}
+        alt=""
+        fetchPriority="high"
+        onError={(e) => {
+          if (e.currentTarget.src.endsWith('.webp')) e.currentTarget.src = '/assets/eshwar.jpg';
+        }}
+      />
+      <canvas ref={surface} aria-hidden="true" />
+    </div>
+  );
+}
+
+// Only the full-screen flight is animated.
+export function ParticlePortrait({ light, setPlaying }: Scene) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const canvas = ref.current!;
+    const hero = canvas.closest('section')!;
+    const portraitLayer = hero.querySelector<HTMLElement>('.dot-portrait')!;
+    const photo = portraitLayer.querySelector('img')!;
+    const word = hero.querySelector<HTMLElement>('.first-name')!;
+    const clock = clockReveal(hero);
+    let renderer: ReturnType<typeof pointRenderer> | undefined;
+    let particles: ReturnType<typeof sample> | undefined;
+    let frame = 0,
+      last = 0,
+      elapsed = 0,
+      disposed = false,
+      landed = false;
+    let width = 0,
+      height = 0,
+      side = 0,
+      left = 0,
+      top = 0;
+    let dirty = true,
+      quality = 1,
+      frames = 0,
+      cost = 0;
+
+    function measure() {
+      const rect = portraitLayer.getBoundingClientRect();
+      const home = hero.getBoundingClientRect();
+      width = document.documentElement.clientWidth;
+      height = innerHeight;
+      side = rect.width;
+      left = rect.left - home.left;
+      top = rect.top - home.top;
+      clock.measure();
+      clock.draw(elapsed);
+      dirty = true;
+    }
+
+    function sizeCanvas() {
+      const dpr =
+        Math.min(
+          width <= timing.compactWidth ? 1.25 : portrait.maxDpr,
+          Math.max(1.35, devicePixelRatio),
+          Math.sqrt(portrait.maxPixels / (width * height)),
+        ) * Math.sqrt(quality);
+      canvas.style.width = width + 'px';
+      canvas.style.height = height + 'px';
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      renderer!.resize(width, height, dpr, light);
+      dirty = false;
+    }
+
+    function stopFlight() {
+      renderer?.dispose();
+      renderer = undefined;
+      canvas.hidden = true;
     }
 
     function draw(now: number) {
-      frame = 0;
-      if (!start) start = now;
-      const age = (now - start) / 1000;
-      if (still || age >= 1.45) assembled.current = true;
-      const ease = 1 - Math.exp(-Math.min(50, now - last) / (pointer ? 62 : 105));
+      if (disposed || document.hidden) return;
+      const gap = last ? now - last : 0;
       last = now;
-      const size = canvas.width;
-      ctx.clearRect(0, 0, size, size);
-      let moving = false;
-      for (const { color, dots } of tones) {
-        ctx.beginPath();
-        for (const p of dots) {
-          let x = p.x,
-            y = p.y,
-            radius = p.radius;
-          if (!assembled.current) {
-            const spread =
-              Math.min(1, Math.max(0, 1 - (age - 0.35 * p.depth - 0.22 * y) / 0.88)) ** 3;
-            const angle = p.angle + spread * 1.8;
-            const distance = spread * (0.19 + p.depth * 0.41);
-            x += Math.cos(angle) * distance;
-            y += Math.sin(angle) * distance;
-            radius *= 1 - spread * 0.55;
-          }
-          let tx = 0,
-            ty = 0;
-          if (pointer) {
-            const vx = x - pointer.x,
-              vy = y - pointer.y;
-            const d = Math.sqrt(vx * vx + vy * vy);
-            if (d < 0.18) {
-              const force = (1 - d / 0.18) ** 2 * (0.008 + 0.108 * p.depth ** 2);
-              const a = Math.atan2(vy, vx) + 0.35 + 1.3 * Math.sin(p.angle);
-              tx = force * Math.cos(a);
-              ty = force * Math.sin(a);
-            }
-          }
-          p.dx += (tx - p.dx) * ease;
-          p.dy += (ty - p.dy) * ease;
-          if (Math.abs(tx - p.dx) + Math.abs(ty - p.dy) > 0.00005) moving = true;
-          else {
-            p.dx = tx;
-            p.dy = ty;
-          }
-          x = (x + p.dx) * size;
-          y = (y + p.dy) * size;
-          radius *= size * (1 + Math.min(0.38, (Math.abs(p.dx) + Math.abs(p.dy)) * 7));
-          ctx.moveTo(x + radius, y);
-          ctx.arc(x, y, radius, 0, Math.PI * 2);
-        }
-        ctx.fillStyle = color;
-        ctx.fill();
+      elapsed += Math.min(timing.maxStep, Math.max(0, gap));
+      if (elapsed >= timing.finish) {
+        setPlaying(false);
+        return;
       }
-      if (!assembled.current || moving) request();
+      frame = requestAnimationFrame(draw);
+      clock.draw(elapsed);
+      const reveal = smooth(timing.settle, timing.finish, elapsed);
+      portraitLayer.style.opacity = String(reveal);
+      canvas.style.opacity = String(1 - reveal);
+      if (!particles || !renderer || !side || elapsed < timing.converge) return;
+      if (landed && !dirty) return;
+
+      if (gap > 0 && gap < 100) {
+        cost += gap;
+        if (++frames === portrait.window) {
+          if (
+            cost / frames > portrait.slowFrame &&
+            quality > 0.55 &&
+            particles.count * quality > 2200
+          ) {
+            quality *= 0.72;
+            dirty = true;
+          }
+          frames = cost = 0;
+        }
+      }
+      try {
+        if (dirty) sizeCanvas();
+        const limit = Math.round(particles.count * quality);
+        const progress = unit((elapsed - timing.converge) / (timing.settle - timing.converge));
+        particles.project(progress, left, top, side, width, height, limit, light);
+        renderer.draw(particles.points, limit);
+        landed = progress === 1;
+      } catch {
+        stopFlight();
+      }
     }
 
-    function move(event: PointerEvent) {
-      if (still) return;
-      const box = canvas.getBoundingClientRect();
-      pointer = {
-        x: (event.clientX - box.left) / box.width,
-        y: (event.clientY - box.top) / box.height,
-      };
-      request();
-    }
-    function reset() {
-      pointer = undefined;
-      request();
-    }
-    function lift(event: PointerEvent) {
-      if (event.pointerType !== 'mouse') reset();
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      if (visible) request();
-      else reset();
-    });
-    const resize = new ResizeObserver(() => {
-      if (!source.naturalWidth) return;
-      const width = canvas.clientWidth;
-      const compact = width < 340 && matchMedia('(pointer: coarse)').matches;
-      const size = Math.round(width * (compact ? 2 : Math.min(2.5, Math.max(2, devicePixelRatio))));
-      if (!size || (size === canvas.width && tones.length)) return;
-      canvas.width = canvas.height = size;
-      tones = sample(source, Math.max(compact ? 104 : 122, Math.min(176, Math.round(width / 3))));
-      request();
-    });
-    source.onload = () => resize.observe(canvas);
-    observer.observe(canvas);
-    canvas.addEventListener('pointerdown', move);
-    canvas.addEventListener('pointermove', move);
-    canvas.addEventListener('pointerup', lift);
-    canvas.addEventListener('pointerleave', reset);
-    canvas.addEventListener('pointercancel', reset);
-    return () => {
-      source.onload = null;
+    function visibility() {
       cancelAnimationFrame(frame);
-      observer.disconnect();
-      resize.disconnect();
-      canvas.removeEventListener('pointerdown', move);
-      canvas.removeEventListener('pointermove', move);
-      canvas.removeEventListener('pointerup', lift);
-      canvas.removeEventListener('pointerleave', reset);
-      canvas.removeEventListener('pointercancel', reset);
-    };
-  }, [still]);
+      last = 0;
+      if (!document.hidden) frame = requestAnimationFrame(draw);
+    }
 
-  return (
-    <canvas
-      className="portrait"
-      role="img"
-      aria-label="Interactive dot portrait of Eshwar Chowdary T"
-      ref={ref}
-    />
-  );
+    const resize = new ResizeObserver(measure);
+    resize.observe(portraitLayer);
+    resize.observe(word);
+    resize.observe(hero);
+    window.addEventListener('resize', measure);
+    document.addEventListener('visibilitychange', visibility);
+    canvas.addEventListener('webglcontextlost', stopFlight);
+    measure();
+    visibility();
+    photo
+      .decode()
+      .then(() => {
+        if (disposed) return;
+        particles = sample(photo, particleBudget());
+        renderer = pointRenderer(canvas);
+      })
+      .catch(() => {
+        if (!disposed) stopFlight();
+      });
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      window.removeEventListener('resize', measure);
+      document.removeEventListener('visibilitychange', visibility);
+      canvas.removeEventListener('webglcontextlost', stopFlight);
+      renderer?.dispose();
+      portraitLayer.style.removeProperty('opacity');
+      clock.clear();
+    };
+  }, [light, setPlaying]);
+
+  return <canvas ref={ref} aria-hidden="true" className="portrait" />;
 }

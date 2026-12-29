@@ -16,19 +16,17 @@ export function Journey({ still }: { still: boolean }) {
     let renderer: { draw: (at: number, fast: boolean) => void; dispose: () => void } | undefined;
     let worker: Worker | undefined;
     let terrain: Terrain | undefined;
-    const gl = still
-      ? null
-      : canvas.getContext('webgl2', {
-          alpha: false,
-          antialias: false,
-          powerPreference: 'low-power',
-        });
+    let gl: WebGL2RenderingContext | null = null;
+    let started = false,
+      preparing = false;
 
     const mobile = matchMedia('(pointer: coarse), (max-width: 740px)');
     let width = innerWidth,
       height = innerHeight;
-    let moving = false,
-      fast = false,
+    let fast = false,
+      rapid = false,
+      pose = -1,
+      lastDraw = 0,
       previousY = scrollY,
       previousTime = 0,
       settleTimer = 0,
@@ -43,12 +41,13 @@ export function Journey({ still }: { still: boolean }) {
     // native resolution and the same camera pose is redrawn once at rest.
     function resizeScene() {
       const pixels = width * height;
-      let scale = Math.min(devicePixelRatio, 1.5, Math.sqrt(1360000 / pixels));
+      const budget = mobile.matches ? 800000 : 1360000;
+      let scale = Math.min(devicePixelRatio, 1.5, Math.sqrt(budget / pixels));
       if (fast) {
         scale = mobile.matches
-          ? Math.min(0.6, Math.sqrt(140000 / pixels))
+          ? Math.min(0.68, Math.sqrt(150000 / pixels))
           : Math.min(0.8, Math.sqrt(480000 / pixels));
-      } else if (moving) scale = Math.min(0.9, Math.sqrt(300000 / pixels));
+      }
       const w = Math.round(width * scale),
         h = Math.round(height * scale);
       if (w !== canvas.width || h !== canvas.height) {
@@ -58,9 +57,10 @@ export function Journey({ still }: { still: boolean }) {
     }
     function settle() {
       restoreFrame = 0;
-      setFast(false);
-      moving = false;
+      rapid = false;
       previousTime = 0;
+      if (!mobile.matches || !renderer) setFast(false);
+      if (terrain && !renderer && !document.hidden) prepare();
       if (height !== innerHeight || width !== innerWidth) measure();
       else {
         last = -1;
@@ -77,18 +77,21 @@ export function Journey({ still }: { still: boolean }) {
       }, 180);
     }
     function scroll() {
-      if (!still) {
-        const now = performance.now();
-        const y = scrollY;
-        // Large jumps also count as flicks when a slow device delivers events
-        // in batches. Hold this mode through reversals until scrolling stops.
-        const elapsed = previousTime ? Math.max(8, Math.min(40, now - previousTime)) : 16;
-        if (Math.abs(y - previousY) > elapsed * (mobile.matches ? 1.1 : 2)) setFast(true);
-        previousY = y;
-        previousTime = now;
-        moving = mobile.matches;
-        if (moving || fast) deferRestore();
-      }
+      if (still) return;
+      if (!started && scrollY > 0) start();
+      const now = performance.now();
+      const y = scrollY;
+      const elapsed = previousTime ? Math.max(8, Math.min(40, now - previousTime)) : 16;
+      const speed = Math.abs(y - previousY) / elapsed;
+      rapid = mobile.matches && speed > 1.4;
+      if (mobile.matches || speed > 2) setFast(true);
+      previousY = y;
+      previousTime = now;
+      if (fast) deferRestore();
+      // Let the compositor handle high-speed flicks. Keep the existing frame
+      // until inertia slows down instead of drawing every intermediate view.
+      if (rapid) return;
+      if (terrain && !renderer && !document.hidden) prepare();
       request();
     }
     function resize() {
@@ -110,11 +113,32 @@ export function Journey({ still }: { still: boolean }) {
       // Slow down at reading positions, without locking the user's scroll.
       return i + progress - (0.32 * Math.sin(2 * Math.PI * progress)) / (2 * Math.PI);
     }
-    function render() {
+    function render(now: number) {
       frame = 0;
-      if (disposed || document.hidden) return;
-      const t = position();
+      if (disposed || document.hidden || rapid) return;
+      const target = position();
+      let t = target;
+      if (mobile.matches && !still) {
+        // Keep the lake stationary while the worker is preparing the terrain.
+        if (!renderer) t = 0;
+        else if (pose >= 0 && Math.abs(target - pose) > 0.003) {
+          request();
+          const dt = Math.min(50, now - lastDraw);
+          if (dt < 32) return;
+          // Follow the latest scroll position with a gentle ease-out. Bound
+          // the travel per frame, but avoid queuing a long flight on a link jump.
+          const gap = target - pose;
+          const step = Math.min(
+            Math.abs(gap) * (1 - Math.exp(-dt / 135)),
+            (Math.max(1.25, Math.abs(gap) * 2.5) * dt) / 1000,
+          );
+          t = pose + Math.sign(gap) * step;
+          setFast(true);
+        } else if (!previousTime) setFast(false);
+      }
       if (t === last) return;
+      pose = t;
+      lastDraw = now;
       const previous = last;
       last = t;
       if (renderer && t > 0.012) {
@@ -149,7 +173,7 @@ export function Journey({ still }: { still: boolean }) {
       }
     }
     function request() {
-      if (!frame) frame = requestAnimationFrame(render);
+      if (!frame && !document.hidden && !disposed) frame = requestAnimationFrame(render);
     }
     function measure() {
       width = innerWidth;
@@ -173,13 +197,16 @@ export function Journey({ still }: { still: boolean }) {
       request();
     }
     async function initialize() {
-      if (!terrain || disposed) return;
+      if (!terrain || disposed || preparing) return;
+      preparing = true;
       try {
         await photo.decode();
         if (gl) {
           const { createRenderer } = await import('./renderer');
           if (disposed || gl.isContextLost()) return;
           renderer = createRenderer(gl, terrain, photo);
+          // Only patch bounds are needed on the CPU once the mesh is uploaded.
+          terrain = undefined;
         } else {
           const { createFallback } = await import('./canvasRoute');
           const ctx = canvas.getContext('2d');
@@ -190,6 +217,8 @@ export function Journey({ still }: { still: boolean }) {
         request();
       } catch (error) {
         console.warn('Using the lake panorama fallback.', error);
+      } finally {
+        preparing = false;
       }
     }
     function lost(e: Event) {
@@ -199,22 +228,53 @@ export function Journey({ still }: { still: boolean }) {
       last = -1;
       request();
     }
-    if (!still) {
-      worker = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = (e: MessageEvent<Terrain>) => {
-        terrain = e.data;
-        worker?.terminate();
-        initialize();
-      };
+    function start() {
+      if (started || still || disposed || document.hidden) return;
+      started = true;
+      try {
+        worker = new Worker(new URL('./terrain.worker.ts', import.meta.url), {
+          type: 'module',
+          name: mobile.matches ? 'compact' : 'desktop',
+        });
+        worker.onmessage = (e: MessageEvent<Terrain>) => {
+          terrain = e.data;
+          worker?.terminate();
+          worker = undefined;
+          if (!document.hidden) prepare();
+        };
+        worker.onerror = () => worker?.terminate();
+      } catch {
+        /* The lake panorama remains usable when workers are blocked. */
+      }
     }
+    function prepare() {
+      if (!terrain || disposed || renderer || preparing || rapid) return;
+      gl = canvas.getContext('webgl2', {
+        alpha: false,
+        antialias: false,
+        powerPreference: 'low-power',
+      });
+      initialize();
+    }
+    function restore() {
+      started = false;
+      start();
+    }
+    function visibility() {
+      if (document.hidden) return;
+      if (!started && scrollY > 0) start();
+      else if (terrain && !renderer) prepare();
+      request();
+    }
+    if (scrollY > 0) start();
     canvas.addEventListener('webglcontextlost', lost);
-    canvas.addEventListener('webglcontextrestored', initialize);
+    canvas.addEventListener('webglcontextrestored', restore);
     const observer = new ResizeObserver(measure);
     sections.forEach((el) => observer.observe(el));
     observer.observe(document.body);
     window.addEventListener('scroll', scroll, { passive: true });
     window.addEventListener('resize', resize);
-    document.addEventListener('visibilitychange', request);
+    document.addEventListener('visibilitychange', visibility);
     measure();
     return () => {
       disposed = true;
@@ -227,10 +287,10 @@ export function Journey({ still }: { still: boolean }) {
       canvas.style.opacity = '0';
       observer.disconnect();
       canvas.removeEventListener('webglcontextlost', lost);
-      canvas.removeEventListener('webglcontextrestored', initialize);
+      canvas.removeEventListener('webglcontextrestored', restore);
       window.removeEventListener('scroll', scroll);
       window.removeEventListener('resize', resize);
-      document.removeEventListener('visibilitychange', request);
+      document.removeEventListener('visibilitychange', visibility);
     };
   }, [still]);
   return (

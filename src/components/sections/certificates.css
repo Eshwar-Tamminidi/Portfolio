@@ -135,7 +135,7 @@
   transition: opacity 0.5s;
 }
 .cert-frame:not([data-offset='0']) {
-  cursor: pointer;
+  cursor: var(--link-cursor, pointer);
   --scale: 0.78;
   --angle: -44deg;
   --shift: 81%;

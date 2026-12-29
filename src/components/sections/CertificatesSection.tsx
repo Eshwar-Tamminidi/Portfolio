@@ -147,7 +147,7 @@ function Showcase({
   );
 }
 
-export function CertificatesSection() {
+export default function Gallery() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState<number | null>(null);
   const [position, setPosition] = useState(0);
@@ -180,7 +180,7 @@ export function CertificatesSection() {
   };
 
   return (
-    <section className="wrap chapter reveal" id="certifications" aria-labelledby="cert-title">
+    <>
       <div className="cert-heading">
         <div>
           <p className="label">Credentials</p>
@@ -332,6 +332,6 @@ export function CertificatesSection() {
           </div>
         </article>
       </dialog>
-    </section>
+    </>
   );
 }
