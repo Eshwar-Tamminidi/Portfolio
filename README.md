@@ -18,7 +18,7 @@ Use Node.js 22.12 or newer and run `npm ci`, then `npm run dev`. Run `npm run bu
 
 The form posts to FormSubmit using the recipient in `src/components/sections/Footer.tsx`. It keeps the previous site's AJAX delivery method with CAPTCHA disabled and adds a hidden honeypot field. The browser displays success only if the service acknowledges the request. Before publishing, confirm the recipient is activated and verify actual delivery from the deployed domain. The mail link works independently of this service.
 
-On desktop, the on-screen keyboard is visible by default. Touch devices start with the native keyboard. Use Show keyboard to switch. Shift changes a single character. Enter advances between single-line fields or inserts a newline in the message. The right arrow cycles through fields.
+On desktop, the on-screen keyboard is visible by default. Touch devices and narrow screens start with the native keyboard. Use Show keyboard to switch. Shift changes a single character. Enter advances between single-line fields or inserts a newline in the message. The right arrow cycles through fields.
 
 ## Rendering
 
@@ -28,9 +28,9 @@ On the first visit in a tab, the clock in `src/components/clockReveal.ts` moves 
 
 ### Scroll journey
 
-The portfolio uses native scrolling. `src/journey/Journey.tsx` measures the sections and maps their anchor positions to a single reversible flight. Change the control points in `route.ts` to adjust the path and camera angles. The opening lake leads to a forested inlet, a passage under the aurora, a mountain valley, a summit above the clouds and a descent to the open sea.
+The portfolio uses native scrolling. `src/journey/Journey.tsx` measures the sections and maps their anchor positions to a single reversible flight. Change the control points in `route.ts` to adjust the path and camera angles. The starry opening sky fades into a lake and a forested inlet, a passage under the aurora, a mountain valley, a summit above the clouds and a descent to the open sea.
 
-A Web Worker builds the terrain on first scroll. The WebGL 2 renderer draws a reflected view into a smaller buffer and samples it on the water. It redraws when the scroll position or viewport changes. A Canvas 2D renderer projects the same elevation data when WebGL 2 is disabled. Turning motion off keeps the original lake still and skips terrain generation.
+A Web Worker builds the terrain on first scroll. The WebGL 2 renderer draws a reflected view into a smaller buffer and samples it on the water. It redraws when the scroll position or viewport changes. A Canvas 2D renderer projects the same elevation data when WebGL 2 is disabled. The lake texture loads on first scroll. Turning motion off keeps the opening sky still and skips terrain generation.
 
 The worker groups terrain and trees into patches. Each frame draws only the patches within the camera or reflection view. Touch devices and narrow screens use a smaller terrain mesh. A fast swipe holds the background still. As the swipe slows, the landscape eases toward the current section at up to about 30 frames per second. During camera movement, the renderer uses a smaller drawing buffer, coarser terrain and simpler pine silhouettes. Full detail returns when the camera and scroll have settled.
 

@@ -28,6 +28,27 @@ const collection = [...certificates.slice(first), ...certificates.slice(0, first
 const count = collection.length;
 const wrap = (n: number) => (n + count) % count;
 
+function useCertificateSwipe(move: (direction: number) => void) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  return {
+    onTouchStart(event: React.TouchEvent) {
+      const t = event.touches[0];
+      start.current = event.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+    },
+    onTouchCancel() {
+      start.current = null;
+    },
+    onTouchEnd(event: React.TouchEvent) {
+      if (!start.current) return;
+      const t = event.changedTouches[0];
+      const dx = t.clientX - start.current.x;
+      const dy = t.clientY - start.current.y;
+      start.current = null;
+      if (Math.abs(dx) > Math.max(35, 1.5 * Math.abs(dy))) move(dx < 0 ? 1 : -1);
+    },
+  };
+}
+
 function Showcase({
   position,
   select,
@@ -38,8 +59,8 @@ function Showcase({
   open: (index: number) => void;
 }) {
   const current = collection[position];
-  const touch = useRef<{ x: number; y: number } | null>(null);
   const move = (dir: number) => select(wrap(position + dir));
+  const swipe = useCertificateSwipe(move);
 
   return (
     <div
@@ -59,24 +80,7 @@ function Showcase({
         select(next);
       }}
     >
-      <div
-        className="cert-stage"
-        onTouchStart={(event) => {
-          const t = event.touches[0];
-          touch.current = event.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
-        }}
-        onTouchCancel={() => {
-          touch.current = null;
-        }}
-        onTouchEnd={(event) => {
-          if (!touch.current) return;
-          const t = event.changedTouches[0];
-          const dx = t.clientX - touch.current.x;
-          const dy = t.clientY - touch.current.y;
-          touch.current = null;
-          if (Math.abs(dx) > Math.max(35, 1.5 * Math.abs(dy))) move(dx < 0 ? 1 : -1);
-        }}
-      >
+      <div className="cert-stage" {...swipe}>
         {collection.map((cert, i) => {
           // One hidden frame at each edge lets a new card enter as the old one leaves.
           const offset = wrap(i - position + Math.floor(count / 2)) - Math.floor(count / 2);
@@ -170,6 +174,7 @@ export default function Gallery() {
   const open = (i: number) => {
     setIndex(i);
     dialog.current?.showModal();
+    dialog.current?.scrollTo({ top: 0 });
   };
   const turn = (dir: number) => {
     if (index !== null) {
@@ -178,6 +183,8 @@ export default function Gallery() {
       if (!grid) setPosition(next);
     }
   };
+
+  const swipe = useCertificateSwipe(turn);
 
   return (
     <>
@@ -303,7 +310,7 @@ export default function Gallery() {
               <X />
             </button>
           </div>
-          {active && <img key={active.id} src={preview(active)} alt={active.title} />}
+          {active && <img key={active.id} src={preview(active)} alt={active.title} {...swipe} />}
           <div>
             <button
               className="circle glass"

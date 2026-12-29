@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { camera, clamp, smooth, stops } from './route';
+import { clamp, smooth, stops } from './route';
 import type { Terrain } from './terrain.worker';
 
 export function Journey({ still }: { still: boolean }) {
   const scene = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = scene.current!;
-    const photo = root.querySelector('img')!;
+    const photo = new Image();
     const canvas = root.querySelector('canvas')!;
     const sections = stops.map((id) => document.getElementById(id)!);
     let frames: number[] = [],
@@ -119,7 +119,7 @@ export function Journey({ still }: { still: boolean }) {
       const target = position();
       let t = target;
       if (mobile.matches && !still) {
-        // Keep the lake stationary while the worker is preparing the terrain.
+        // Keep the opening sky stationary while the worker is preparing the terrain.
         if (!renderer) t = 0;
         else if (pose >= 0 && Math.abs(target - pose) > 0.003) {
           request();
@@ -151,22 +151,13 @@ export function Journey({ still }: { still: boolean }) {
       root.style.setProperty('--depart', String(depth));
       root.style.setProperty('--shade', String(smooth(0.05, 0.75, t)));
       if (renderer) {
-        const approach = Math.min(t, 0.39);
-        const verticalFov = 0.57 + 0.2 * clamp(1 - width / height);
-        const waterline = 0.5 - Math.tan(camera(approach).pitch) / (2 * verticalFov);
-        // Keep the new water plane and the opening photograph on one horizon.
-        root.style.setProperty(
-          '--align',
-          String((waterline - 0.78 - depth * 0.182) * smooth(0, 0.115, t)),
-        );
         root.style.setProperty('--pan', '0');
         root.style.setProperty('--rise', '0');
         root.style.setProperty('--hue', '0');
         canvas.style.opacity = String(smooth(0.012, 0.39, t));
       } else {
-        // Keep the horizon in motion while the mesh or WebGL is unavailable.
+        // Keep the sky in motion while the mesh or WebGL is unavailable.
         const p = still ? 0 : t;
-        root.style.setProperty('--align', '0');
         root.style.setProperty('--pan', String(Math.sin(p * 1.68) * depth));
         root.style.setProperty('--rise', String(Math.cos(p * 2.2) * depth));
         root.style.setProperty('--hue', String(18 * Math.sin(p * 2.4) - 42 * smooth(3, 7, p)));
@@ -216,7 +207,7 @@ export function Journey({ still }: { still: boolean }) {
         last = -1;
         request();
       } catch (error) {
-        console.warn('Using the lake panorama fallback.', error);
+        console.warn('Using the opening sky fallback.', error);
       } finally {
         preparing = false;
       }
@@ -231,6 +222,10 @@ export function Journey({ still }: { still: boolean }) {
     function start() {
       if (started || still || disposed || document.hidden) return;
       started = true;
+      if (!photo.src) {
+        photo.decoding = 'async';
+        photo.src = '/assets/lake.webp';
+      }
       try {
         worker = new Worker(new URL('./terrain.worker.ts', import.meta.url), {
           type: 'module',
@@ -244,7 +239,7 @@ export function Journey({ still }: { still: boolean }) {
         };
         worker.onerror = () => worker?.terminate();
       } catch {
-        /* The lake panorama remains usable when workers are blocked. */
+        /* The opening sky remains usable when workers are blocked. */
       }
     }
     function prepare() {
@@ -295,10 +290,7 @@ export function Journey({ still }: { still: boolean }) {
   }, [still]);
   return (
     <div className="journey" ref={scene} aria-hidden="true">
-      <div className="landscape">
-        <img src="/assets/lake.webp" alt="" className="lake" fetchPriority="high" />
-        <div className="water" />
-      </div>
+      <div className="landscape" />
       <canvas />
     </div>
   );

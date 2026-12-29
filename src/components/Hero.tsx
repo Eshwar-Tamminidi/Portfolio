@@ -11,6 +11,9 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DotPortrait, ParticlePortrait } from './ParticlePortrait';
 import { Socials } from './sections/Footer';
+import ring from '../assets/orbit/ring.png';
+import crystal from '../assets/orbit/crystal.png';
+import orb from '../assets/orbit/orb.png';
 
 const sessionKey = 'eshwar.intro';
 function shouldPlay() {
@@ -24,25 +27,31 @@ function shouldPlay() {
 }
 
 const dial = (
-  <svg className="dial" viewBox="0 0 500 500" aria-hidden="true">
-    <path
-      d="M15 250A235 235 0 0 1 485 250"
-      fill="none"
-      stroke="currentColor"
-      strokeOpacity=".42"
-      strokeWidth=".65"
-    />
-    {Array.from({ length: 61 }, (_, i) => (
+  <div className="dial" aria-hidden="true">
+    <div className="orbit" />
+    <svg className="dial-marks" viewBox="0 0 500 500">
       <path
-        key={i}
-        transform={`rotate(${i * 3} 250 250)`}
-        d={i % 6 ? 'M8 250h2' : 'M1 250h9'}
+        d="M15 250A235 235 0 0 1 485 250"
+        fill="none"
         stroke="currentColor"
-        strokeWidth=".9"
-        opacity={i % 6 ? 0.5 : 1}
+        strokeOpacity=".42"
+        strokeWidth=".65"
       />
-    ))}
-  </svg>
+      {Array.from({ length: 61 }, (_, i) => (
+        <path
+          key={i}
+          transform={`rotate(${i * 3} 250 250)`}
+          d={i % 6 ? 'M8 250h2' : 'M1 250h9'}
+          stroke="currentColor"
+          strokeWidth=".9"
+          opacity={i % 6 ? 0.5 : 1}
+        />
+      ))}
+    </svg>
+    <img className="orbit-ring" src={ring} alt="" />
+    <img className="orbit-crystal" src={crystal} alt="" />
+    <img className="orbit-orb" src={orb} alt="" />
+  </div>
 );
 
 export function Hero({
@@ -189,7 +198,8 @@ export function Hero({
             aria-pressed={!still}
             aria-label="Scene motion"
           >
-            {still ? <Play /> : <Pause />} Motion {still ? 'off' : 'on'}
+            {still ? <Play /> : <Pause />}
+            <span>Motion {still ? 'off' : 'on'}</span>
           </button>
         </div>
       </div>

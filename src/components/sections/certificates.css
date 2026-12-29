@@ -68,6 +68,9 @@
 .cert-heading .cert-toggle svg {
   width: 17px;
 }
+.viewer img {
+  touch-action: pan-y pinch-zoom;
+}
 .cert-stage {
   display: grid;
   place-items: center;
@@ -333,7 +336,7 @@
   .cert-heading .cert-toggle {
     gap: 6px;
     padding: 0 13px;
-    min-height: 39px;
+    min-height: 44px;
     font-size: 13px;
   }
   .cert-heading .cert-toggle svg {
@@ -355,8 +358,8 @@
     min-height: 72px;
   }
   .cert-controls .circle {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
   .cert-caption h3 {
     font-size: 18px;
@@ -385,6 +388,14 @@
   }
   .cert-row strong {
     font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .cert-caption {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .cert-heading .cert-toggle {
+    flex: none;
   }
   .cert-row small {
     font-size: 12px;
@@ -393,20 +404,23 @@
     gap: 8px;
   }
   .filters :is(select, input) {
-    padding-inline: 8px;
+    min-width: 0;
+    padding-inline: 12px;
+    font-size: 16px;
   }
   .cert-search input {
-    padding-left: 33px;
-    font-size: 15px;
+    padding-left: 40px;
   }
   .cert-search svg {
-    left: 10px;
+    left: 12px;
+  }
+}
+@media (max-width: 540px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 380px) {
-  .filters {
-    grid-template-columns: 1fr;
-  }
   .cert-heading .cert-toggle {
     padding: 0 10px;
   }
@@ -418,5 +432,16 @@
   }
   .cert-controls {
     min-height: 84px;
+  }
+}
+
+@media (max-width: 340px) {
+  .cert-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 15px;
+  }
+  .cert-list {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

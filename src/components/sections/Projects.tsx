@@ -199,6 +199,7 @@ export function ProjectsSection() {
             onClick={() => {
               setSelected(project);
               dialog.current?.showModal();
+              dialog.current?.scrollTo({ top: 0 });
             }}
             {...glassLight}
           >

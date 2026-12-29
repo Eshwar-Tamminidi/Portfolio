@@ -11,6 +11,12 @@ export function Navbar({ light, toggle }: { light: boolean; toggle: () => void }
   const [active, setActive] = useState('home');
   const header = useRef<HTMLElement>(null);
   const progress = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (open) {
+      header.current?.querySelector<HTMLElement>('nav a[aria-current]')?.focus({ preventScroll: true });
+    }
+  }, [open]);
   useEffect(() => {
     const sections = Array.from(document.querySelectorAll<HTMLElement>('main section[id]'));
     let starts: number[] = [];
@@ -40,6 +46,8 @@ export function Navbar({ light, toggle }: { light: boolean; toggle: () => void }
     };
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (menu.current?.getAttribute('aria-expanded') === 'true')
+          menu.current.focus({ preventScroll: true });
         setOpen(false);
         setScenery(false);
       }
@@ -51,12 +59,14 @@ export function Navbar({ light, toggle }: { light: boolean; toggle: () => void }
     observer.observe(document.body);
     window.addEventListener('resize', update);
     document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
     document.addEventListener('keydown', escape);
     return () => {
       window.removeEventListener('scroll', update);
       observer.disconnect();
       window.removeEventListener('resize', update);
       document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
       document.removeEventListener('keydown', escape);
     };
   }, []);
@@ -94,7 +104,8 @@ export function Navbar({ light, toggle }: { light: boolean; toggle: () => void }
           </a>
           <button
             type="button"
-            aria-label="Menu"
+            ref={menu}
+            aria-label={open ? 'Close menu' : 'Open menu'}
             className="glass circle menu"
             onClick={() => setOpen(!open)}
             aria-controls="navigation"

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960" fill="none" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="band" x1="0" y1="820" x2="1470" y2="180" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6283ff" stop-opacity=".05"/>
+      <stop offset=".34" stop-color="#443eff" stop-opacity=".13"/>
+      <stop offset=".54" stop-color="#9272ff" stop-opacity=".58"/>
+      <stop offset=".72" stop-color="#5897ff" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#50dfff" stop-opacity=".65"/>
+    </linearGradient>
+    <linearGradient id="veil" x1="990" x2="1090" y1="505" y2="855" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3362ff" stop-opacity="0"/>
+      <stop offset=".44" stop-color="#5a46ff" stop-opacity=".09"/>
+      <stop offset=".87" stop-color="#7453ff" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#aea6ff" stop-opacity=".44"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="930" x2="1410" y1="300" y2="650" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#007aff" stop-opacity="0"/>
+      <stop offset=".74" stop-color="#277aff" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#6cfaff" stop-opacity=".64"/>
+    </linearGradient>
+    <path id="thread" d="M-90 779C360 514 518 1076 1014 734S1392 273 1720 191" stroke="url(#band)"/>
+    <g id="fan">
+      <use href="#thread"/>
+      <use href="#thread" transform="rotate(1 1070 706)" opacity=".86"/>
+      <use href="#thread" transform="rotate(2 1070 706)" opacity=".79"/>
+      <use href="#thread" transform="rotate(3 1070 706)" opacity=".74"/>
+      <use href="#thread" transform="rotate(4 1070 706)" opacity=".68"/>
+    </g>
+  </defs>
+  <path d="M-90 779C360 514 518 1076 1014 734S1392 273 1720 191V-40H-90Z" fill="url(#veil)" opacity=".65"/>
+  <path d="M540 1050C1020 704 1275 826 1720 170V-50H-40V1050Z" fill="url(#ice)" opacity=".56"/>
+  <g stroke-width=".9">
+    <use href="#fan"/>
+    <use href="#fan" transform="rotate(5 1070 706)" opacity=".57"/>
+    <use href="#fan" transform="rotate(10 1070 706)" opacity=".32"/>
+    <use href="#fan" transform="rotate(15 1070 706)" opacity=".16"/>
+    <use href="#fan" transform="rotate(-5 1070 706)" opacity=".32"/>
+    <use href="#fan" transform="rotate(-10 1070 706)" opacity=".16"/>
+  </g>
+  <path d="M540 1050C1020 704 1275 826 1720 170" stroke="url(#band)" stroke-width="2"/>
+  <path d="M520 1060C1010 702 1300 872 1720 176" stroke="url(#band)" opacity=".55"/>
+  <path d="M-60 871Q580 1032 915 526T1690 -76" stroke="url(#band)" opacity=".4"/>
+</svg>

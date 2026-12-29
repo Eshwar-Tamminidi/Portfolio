@@ -47,7 +47,7 @@ const icons: Record<string, React.ReactNode> = {
 export function Contact() {
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<Field | null>(null);
-  const [show, setShow] = useState(() => !matchMedia('(pointer:coarse)').matches);
+  const [show, setShow] = useState(() => !matchMedia('(pointer: coarse), (max-width: 740px)').matches);
   const [shift, setShift] = useState(false);
   const [pressed, setPressed] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'error' | 'sent'>('idle');
@@ -64,7 +64,7 @@ export function Contact() {
       return;
     }
     if (key === 'Next' || (key === 'Enter' && target.tagName !== 'TEXTAREA')) {
-      inputs[(inputs.indexOf(target) + 1) % inputs.length].focus({ preventScroll: true });
+      inputs[(inputs.indexOf(target) + 1) % inputs.length].focus({ preventScroll: show });
       return;
     }
     let start = target.selectionStart ?? 0;
@@ -124,7 +124,13 @@ export function Contact() {
           if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
             field.current = e.target;
         }}
-        onKeyDown={(e) => setPressed(e.key === ' ' ? 'Space' : e.key === 'Tab' ? 'Next' : e.key)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && e.target instanceof HTMLInputElement && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            press('Next');
+          }
+          if (show) setPressed(e.key === ' ' ? 'Space' : e.key === 'Tab' ? 'Next' : e.key);
+        }}
         onKeyUp={() => setPressed('')}
         onBlur={() => setPressed('')}
         onInput={(e) => {
@@ -143,6 +149,7 @@ export function Contact() {
                 name="name"
                 autoComplete="name"
                 inputMode={mode}
+                enterKeyHint="next"
                 required
                 maxLength={100}
                 placeholder="Name"
@@ -153,6 +160,8 @@ export function Contact() {
               <input
                 name="email"
                 inputMode={mode ?? 'email'}
+                enterKeyHint="next"
+                spellCheck={false}
                 autoCapitalize="off"
                 autoComplete="email"
                 pattern="[^\s@]+@[^\s@]+\.[^\s@]+"
@@ -166,6 +175,7 @@ export function Contact() {
               Subject
               <input
                 name="subject"
+                enterKeyHint="next"
                 inputMode={mode}
                 required
                 maxLength={160}
