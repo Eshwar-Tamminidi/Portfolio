@@ -335,6 +335,19 @@ header:not(.scrolled) {
   overflow: hidden;
   background: var(--bg);
 }
+/* A collapsing address bar must not resize or recrop the lake mid-swipe. */
+.journey[data-mobile] {
+  bottom: auto;
+  height: 100vh;
+  height: 100lvh;
+}
+.journey:where([data-mobile]) .landscape {
+  will-change: transform;
+  filter: none;
+}
+.journey[data-mobile] .water {
+  display: none;
+}
 .journey canvas,
 .journey:after {
   position: absolute;
@@ -2384,20 +2397,23 @@ header[data-scenery='true'] .scenery-toggle {
   filter: none;
 }
 
-/* During a fling the moving scene is already softened. Keep the tinted glass
-   and highlights without recapturing the backdrop behind every card. */
-.journey[data-fast] ~ header,
-.journey[data-fast] ~ header .glass,
-.journey[data-fast] ~ main .chapters .glass,
-.journey[data-fast] ~ main #home .glass,
-.journey[data-fast] ~ main .primary {
+/* Use a consistent tint on phones so blur never switches on at swipe end.
+   Desktop only skips backdrop capture during a fast fling. */
+.journey[data-mobile] ~ header.scrolled[data-scenery='false'] {
+  background: color-mix(in srgb, var(--nav) 25%, var(--bg));
+}
+.journey:is([data-mobile], [data-fast]) ~ header,
+.journey:is([data-mobile], [data-fast]) ~ header .glass,
+.journey:is([data-mobile], [data-fast]) ~ main .chapters .glass,
+.journey:is([data-mobile], [data-fast]) ~ main #home .glass,
+.journey:is([data-mobile], [data-fast]) ~ main .primary {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.journey[data-fast] ~ main .chapters {
+.journey:is([data-mobile], [data-fast]) ~ main .chapters {
   --surface: #04133066;
 }
-[data-theme='light'] .journey[data-fast] ~ main .chapters {
+[data-theme='light'] .journey:is([data-mobile], [data-fast]) ~ main .chapters {
   --surface: #f5fbff85;
 }
 

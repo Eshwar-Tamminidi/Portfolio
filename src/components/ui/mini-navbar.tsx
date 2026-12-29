@@ -4,9 +4,15 @@ import { ArrowUpRight, Menu, Moon, Mountain, Sun, X } from 'lucide-react';
 const links = ['Home', 'About', 'Skills', 'Projects', 'Experience'];
 const extra = ['Education', 'Certifications', 'Contact'];
 
-export function Navbar({ light, toggle }: { light: boolean; toggle: () => void }) {
+type NavbarProps = {
+  light: boolean;
+  toggle: () => void;
+  scenery: boolean;
+  setScenery: (value: boolean) => void;
+};
+
+export function Navbar({ light, toggle, scenery, setScenery }: NavbarProps) {
   const [open, setOpen] = useState(false);
-  const [scenery, setScenery] = useState(false);
   const viewLabel = scenery ? 'Return to portfolio' : 'View landscape only';
   const [active, setActive] = useState('home');
   const header = useRef<HTMLElement>(null);

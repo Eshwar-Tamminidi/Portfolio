@@ -57,6 +57,7 @@ function remember(key: string, value: string) {
 }
 
 function Portfolio({ light, toggle }: { light: boolean; toggle: () => void }) {
+  const [scenery, setScenery] = useState(false);
   const [still, setStill] = useState(
     () =>
       readPreference('motion') === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -91,8 +92,8 @@ function Portfolio({ light, toggle }: { light: boolean; toggle: () => void }) {
   }, [still]);
   return (
     <>
-      <Journey still={still} />
-      <Navbar light={light} toggle={toggle} />
+      <Journey still={still} scenery={scenery} />
+      <Navbar light={light} toggle={toggle} scenery={scenery} setScenery={setScenery} />
       <main>
         <Hero
           light={light}
