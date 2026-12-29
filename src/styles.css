@@ -311,7 +311,8 @@ header:not(.scrolled) {
   --edge: #bfdcff40;
 }
 .landscape,
-.landscape:before,
+.water,
+.lake,
 .landscape:after {
   position: absolute;
   inset: 0;
@@ -322,11 +323,11 @@ header:not(.scrolled) {
   isolation: isolate;
 }
 .journey {
-  --depart: 0;
+  --zoom: 1;
   --pan: 0;
-  --rise: 0;
   --shade: 0;
   --hue: 0;
+  --lake-tint: linear-gradient(90deg, #01061161, #01091a42 55%, #01081757);
   pointer-events: none;
   z-index: -1;
   position: fixed;
@@ -355,33 +356,34 @@ header:not(.scrolled) {
   background: linear-gradient(92deg, #f1f7ffd9, #edf5ff61 55%, #edf5ff24);
 }
 .landscape {
-  transform: translate3d(calc(var(--pan) * 14%), calc(var(--rise) * 13%), 0)
-    scale(calc(1 + var(--depart) * 0.42));
+  transform-origin: center bottom;
+  transform: translateX(calc(var(--pan) * 14%)) scale(var(--zoom));
   filter: hue-rotate(calc(var(--hue) * 1deg));
-  background:
-    radial-gradient(ellipse 44% 56% at 80% 46%, #143d7f 0%, transparent 82%),
-    radial-gradient(ellipse 54% 48% at 51% 80%, #30216d, transparent 80%),
-    radial-gradient(ellipse 65% 82% at 0 0, #0f244f, transparent 84%),
-    #040919;
 }
-.landscape:before {
-  content: '';
-  background:
-    url('./assets/orbit/stars.svg') repeat,
-    url('./assets/orbit/sky.svg') center/100% 100% no-repeat;
+.lake,
+.water {
+  object-fit: fill;
+}
+.water {
+  top: 78%;
+  height: 22%;
+  background: url(/assets/lake.webp) 50% 100%/100% 455% no-repeat;
+  mask-image: linear-gradient(transparent, black 18%);
+  transform: scale(calc(1 + (var(--zoom) - 1) * 0.06));
+  transform-origin: 50% 0;
 }
 .landscape:after {
   content: '';
   background:
-    radial-gradient(ellipse 46% 59% at 22% 52%, #050d23cb, transparent),
-    linear-gradient(0deg, #020719ce, transparent 23%);
+    var(--lake-tint),
+    linear-gradient(90deg, #03071269, #0307120d 50%, transparent),
+    linear-gradient(0deg, #02061373, transparent 26%);
 }
 .gallery-space {
   height: clamp(340px, 45vw, 560px);
 }
 #home {
   --sky: #040a18;
-  background: linear-gradient(90deg, #01061131, transparent 60%);
 }
 #home .glass,
 #home .primary,
@@ -495,6 +497,10 @@ h1 {
   gap: 14px;
 }
 .stage {
+  --portrait-sky:
+    radial-gradient(ellipse at 74% 40%, #143d7f, transparent 54%),
+    radial-gradient(ellipse at 42% 85%, #39247d, transparent 56%),
+    #040919;
   width: min(39vw, 64svh, 625px);
   aspect-ratio: 1;
   position: absolute;
@@ -507,7 +513,12 @@ h1 {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse closest-side, #030917ee 15%, #05102acc 62%, transparent);
+  border-radius: 50%;
+  background:
+    url('./assets/orbit/stars.svg') center / 82% auto,
+    url('./assets/orbit/sky.svg') center / 125% 100% no-repeat,
+    var(--portrait-sky);
+  mask-image: radial-gradient(closest-side, black 62%, transparent 100%);
 }
 .dial {
   position: absolute;
@@ -741,11 +752,8 @@ h1 {
   fill: currentColor;
 }
 [data-theme='light'] .landscape {
-  filter: none;
-  background:
-    radial-gradient(ellipse 54% 68% at 78% 45%, #aeceff, transparent 85%),
-    radial-gradient(ellipse 54% 48% at 42% 80%, #d3cbff, transparent 80%),
-    #eff6ff;
+  filter: brightness(1.55);
+  opacity: 0.38;
 }
 [data-theme='light'] .landscape:after {
   background: linear-gradient(90deg, #fff9, transparent);
@@ -755,11 +763,8 @@ h1 {
   --surface: #ffffff82;
   --edge: #fff9;
 }
-[data-theme='light'] #home {
-  background: transparent;
-}
-[data-theme='light'] .stage::before {
-  background: none;
+[data-theme='light'] .stage {
+  --portrait-sky: radial-gradient(ellipse at 72% 40%, #aeceff, transparent 70%), #eff6ff;
 }
 [data-theme='light'] .dial {
   color: #134eb18a;
@@ -1772,12 +1777,17 @@ footer > a {
   .lead .pill svg {
     width: 17px;
   }
-  .landscape:before {
-    background-size: 430px auto, 155% 100%;
-    background-position: center, 68% center;
+  .lake {
+    object-fit: cover;
+    object-position: 70% center;
   }
   .landscape:after {
-    background: linear-gradient(#02091b40, transparent 40%, #02091b99 84%, #030b1ce3);
+    background:
+      var(--lake-tint),
+      linear-gradient(#030b1c20, #02091b45 40%, #02091bd1 52%, #030b1c99 80%, #030b1ce3);
+  }
+  .water {
+    display: none;
   }
   .hero-foot {
     bottom: calc(14px + env(safe-area-inset-bottom));
@@ -2129,6 +2139,15 @@ footer > a {
     width: 18px;
   }
 }
+@media (min-width: 741px) and (max-aspect-ratio: 6/5) {
+  .lake {
+    object-fit: cover;
+    object-position: 68% 50%;
+  }
+  .water {
+    display: none;
+  }
+}
 @supports (animation-timeline: view()) {
   @media (min-width: 741px) and (pointer: fine) {
     .stack {
@@ -2306,14 +2325,6 @@ section.reveal:not(.visible):not(:focus-within) {
 }
 
 @media (pointer: coarse), (max-width: 740px) {
-  /* Let a flick settle at the next chapter without trapping long sections. */
-  :root[data-motion='on'] {
-    scroll-snap-type: y proximity;
-  }
-  [data-motion='on'] :is(#home, .chapter) {
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
-  }
   [data-motion='on'] .chapters .reveal {
     transition:
       opacity 0.85s cubic-bezier(0.22, 0.61, 0.36, 1),
@@ -2391,8 +2402,8 @@ header[data-scenery='true'] .scenery-toggle {
 }
 
 @media (max-width: 940px) {
-  #home {
-    background: linear-gradient(transparent 40%, #02091b66 76%, #02091b80);
+  .journey {
+    --lake-tint: linear-gradient(transparent 40%, #02091b66 76%, #02091b80);
   }
   .intro {
     min-height: 100svh;
@@ -2500,9 +2511,6 @@ header[data-scenery='true'] .scenery-toggle {
   }
   .chapters :is(input, select, textarea) {
     scroll-margin-block: calc(84px + env(safe-area-inset-top)) 24px;
-  }
-  :root:has(:is(input, select, textarea):focus, dialog[open]) {
-    scroll-snap-type: none;
   }
 }
 

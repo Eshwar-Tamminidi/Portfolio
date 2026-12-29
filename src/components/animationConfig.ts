@@ -8,7 +8,7 @@ export const timing = {
   converge: 2100,
   moveName: 2300,
   landName: 3210,
-  revealSky: 2250,
+  revealLake: 2250,
   revealContent: 2720,
   revealNav: 2960,
   stagger: 80,

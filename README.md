@@ -28,10 +28,10 @@ On the first visit in a tab, the clock in `src/components/clockReveal.ts` moves 
 
 ### Scroll journey
 
-The portfolio uses native scrolling. `src/journey/Journey.tsx` measures the sections and maps their anchor positions to a single reversible flight. Change the control points in `route.ts` to adjust the path and camera angles. The starry opening sky fades into a lake and a forested inlet, a passage under the aurora, a mountain valley, a summit above the clouds and a descent to the open sea.
+The portfolio uses native scrolling. `src/journey/Journey.tsx` measures the sections and maps their anchor positions to a single reversible flight. Change the control points in `route.ts` to adjust the path and camera angles. The opening lake leads to a forested inlet, a passage under the aurora, a mountain valley, a summit above the clouds and a descent to the open sea.
 
-A Web Worker builds the terrain on first scroll. The WebGL 2 renderer draws a reflected view into a smaller buffer and samples it on the water. It redraws when the scroll position or viewport changes. A Canvas 2D renderer projects the same elevation data when WebGL 2 is disabled. The lake texture loads on first scroll. Turning motion off keeps the opening sky still and skips terrain generation.
+The lake photograph and 3D canvas share one fixed background from Home through About. The photograph follows the camera’s waterline while a Web Worker prepares the terrain. When the renderer is ready, the scene fades in at the current scroll position. The sky and stars behind the portrait are confined to the portrait itself.
 
-The worker groups terrain and trees into patches. Each frame draws only the patches within the camera or reflection view. Touch devices and narrow screens use a smaller terrain mesh. A fast swipe holds the background still. As the swipe slows, the landscape eases toward the current section at up to about 30 frames per second. During camera movement, the renderer uses a smaller drawing buffer, coarser terrain and simpler pine silhouettes. Full detail returns when the camera and scroll have settled.
+The WebGL 2 renderer draws a reflected view into a smaller buffer and samples it on the water. A Canvas 2D renderer projects the same elevation data when WebGL 2 is disabled. Turning motion off keeps the lake still and skips terrain generation.
 
-On mobile, native proximity snapping helps a flick stop near a chapter heading. Sections fade in once and stay visible on subsequent visits. Turning motion off also disables snapping.
+Touch devices and narrow screens use a smaller terrain mesh. The camera follows the latest scroll position at up to about 30 frames per second, including during fast swipes. The renderer uses coarser terrain and simpler pine silhouettes until scrolling and camera movement settle. On mobile, sections fade in once and stay visible on subsequent visits.

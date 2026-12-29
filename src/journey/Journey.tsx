@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { clamp, smooth, stops } from './route';
+import { camera, clamp, smooth, stops } from './route';
 import type { Terrain } from './terrain.worker';
 
 export function Journey({ still }: { still: boolean }) {
   const scene = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = scene.current!;
-    const photo = new Image();
+    const photo = root.querySelector('img')!;
     const canvas = root.querySelector('canvas')!;
     const sections = stops.map((id) => document.getElementById(id)!);
     let frames: number[] = [],
@@ -24,7 +24,7 @@ export function Journey({ still }: { still: boolean }) {
     let width = innerWidth,
       height = innerHeight;
     let fast = false,
-      rapid = false,
+      readyAt = 0,
       pose = -1,
       lastDraw = 0,
       previousY = scrollY,
@@ -57,9 +57,8 @@ export function Journey({ still }: { still: boolean }) {
     }
     function settle() {
       restoreFrame = 0;
-      rapid = false;
       previousTime = 0;
-      if (!mobile.matches || !renderer) setFast(false);
+      if (!mobile.matches) setFast(false);
       if (terrain && !renderer && !document.hidden) prepare();
       if (height !== innerHeight || width !== innerWidth) measure();
       else {
@@ -83,14 +82,10 @@ export function Journey({ still }: { still: boolean }) {
       const y = scrollY;
       const elapsed = previousTime ? Math.max(8, Math.min(40, now - previousTime)) : 16;
       const speed = Math.abs(y - previousY) / elapsed;
-      rapid = mobile.matches && speed > 1.4;
       if (mobile.matches || speed > 2) setFast(true);
       previousY = y;
       previousTime = now;
       if (fast) deferRestore();
-      // Let the compositor handle high-speed flicks. Keep the existing frame
-      // until inertia slows down instead of drawing every intermediate view.
-      if (rapid) return;
       if (terrain && !renderer && !document.hidden) prepare();
       request();
     }
@@ -115,13 +110,13 @@ export function Journey({ still }: { still: boolean }) {
     }
     function render(now: number) {
       frame = 0;
-      if (disposed || document.hidden || rapid) return;
+      if (disposed || document.hidden) return;
       const target = position();
       let t = target;
       if (mobile.matches && !still) {
-        // Keep the opening sky stationary while the worker is preparing the terrain.
-        if (!renderer) t = 0;
-        else if (pose >= 0 && Math.abs(target - pose) > 0.003) {
+        // Use the same eased position for both the photograph and terrain,
+        // including while the worker is loading or a fast swipe is in progress.
+        if (pose >= 0 && Math.abs(target - pose) > 0.003) {
           request();
           const dt = Math.min(50, now - lastDraw);
           if (dt < 32) return;
@@ -136,32 +131,37 @@ export function Journey({ still }: { still: boolean }) {
           setFast(true);
         } else if (!previousTime) setFast(false);
       }
+      // Late terrain must fade in at the current location, even if the
+      // visitor has already stopped scrolling by the time it is ready.
+      const ready = renderer ? smooth(0, 360, now - readyAt) : 0;
+      if (renderer && t > 0 && ready < 1) request();
+      const blendEnd = 0.44;
+      const opacity = String(ready * smooth(0, blendEnd, t));
+      if (canvas.style.opacity !== opacity) canvas.style.opacity = opacity;
       if (t === last) return;
       pose = t;
       lastDraw = now;
       const previous = last;
       last = t;
-      if (renderer && t > 0.012) {
+      if (renderer && t > 0) {
         resizeScene();
         renderer.draw(t, fast);
       }
-      // Beyond the opening transition the opaque 3D scene covers the lake.
-      if (renderer && t >= 0.75 && previous >= 0.75) return;
-      const depth = still ? 0 : smooth(0, 0.74, t);
-      root.style.setProperty('--depart', String(depth));
-      root.style.setProperty('--shade', String(smooth(0.05, 0.75, t)));
-      if (renderer) {
-        root.style.setProperty('--pan', '0');
-        root.style.setProperty('--rise', '0');
-        root.style.setProperty('--hue', '0');
-        canvas.style.opacity = String(smooth(0.012, 0.39, t));
-      } else {
-        // Keep the sky in motion while the mesh or WebGL is unavailable.
-        const p = still ? 0 : t;
-        root.style.setProperty('--pan', String(Math.sin(p * 1.68) * depth));
-        root.style.setProperty('--rise', String(Math.cos(p * 2.2) * depth));
-        root.style.setProperty('--hue', String(18 * Math.sin(p * 2.4) - 42 * smooth(3, 7, p)));
-      }
+      if (renderer && t >= 0.75 && previous >= 0.75 && ready === 1) return;
+
+      // Zoom from the bottom of the lake. Its horizon sits 22% above the
+      // bottom, so it follows the projected waterline without exposing an edge.
+      const p = still ? 0 : t;
+      const approach = Math.min(p, blendEnd);
+      const lens = 0.57 + 0.2 * clamp(1 - width / height);
+      const horizon = 0.5 - Math.tan(camera(approach).pitch) / (2 * lens);
+      const zoom = 1 + ((0.78 - horizon) / 0.22) * smooth(0, 0.14, approach);
+      root.style.setProperty('--zoom', String(zoom));
+      root.style.setProperty('--shade', String(smooth(0.05, 0.75, p)));
+      // Continue the panorama if the 3D scene is delayed or unavailable.
+      const travel = Math.max(0, p - blendEnd);
+      root.style.setProperty('--pan', String(Math.sin(travel * 1.68)));
+      root.style.setProperty('--hue', String(18 * Math.sin(travel * 2.4) - 42 * smooth(3, 7, p)));
     }
     function request() {
       if (!frame && !document.hidden && !disposed) frame = requestAnimationFrame(render);
@@ -204,10 +204,11 @@ export function Journey({ still }: { still: boolean }) {
           if (disposed || !ctx) return;
           renderer = createFallback(ctx, terrain, photo);
         }
+        readyAt = performance.now();
         last = -1;
         request();
       } catch (error) {
-        console.warn('Using the opening sky fallback.', error);
+        console.warn('Using the lake panorama fallback.', error);
       } finally {
         preparing = false;
       }
@@ -222,10 +223,6 @@ export function Journey({ still }: { still: boolean }) {
     function start() {
       if (started || still || disposed || document.hidden) return;
       started = true;
-      if (!photo.src) {
-        photo.decoding = 'async';
-        photo.src = '/assets/lake.webp';
-      }
       try {
         worker = new Worker(new URL('./terrain.worker.ts', import.meta.url), {
           type: 'module',
@@ -239,11 +236,11 @@ export function Journey({ still }: { still: boolean }) {
         };
         worker.onerror = () => worker?.terminate();
       } catch {
-        /* The opening sky remains usable when workers are blocked. */
+        /* The lake panorama remains usable when workers are blocked. */
       }
     }
     function prepare() {
-      if (!terrain || disposed || renderer || preparing || rapid) return;
+      if (!terrain || disposed || renderer || preparing) return;
       gl = canvas.getContext('webgl2', {
         alpha: false,
         antialias: false,
@@ -261,6 +258,8 @@ export function Journey({ still }: { still: boolean }) {
       else if (terrain && !renderer) prepare();
       request();
     }
+    // Warm the terrain during the intro so the first scroll can use it.
+    const warmup = still ? 0 : window.setTimeout(start, 250);
     if (scrollY > 0) start();
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', restore);
@@ -273,6 +272,7 @@ export function Journey({ still }: { still: boolean }) {
     measure();
     return () => {
       disposed = true;
+      clearTimeout(warmup);
       cancelAnimationFrame(frame);
       clearTimeout(settleTimer);
       cancelAnimationFrame(restoreFrame);
@@ -290,7 +290,10 @@ export function Journey({ still }: { still: boolean }) {
   }, [still]);
   return (
     <div className="journey" ref={scene} aria-hidden="true">
-      <div className="landscape" />
+      <div className="landscape">
+        <img src="/assets/lake.webp" alt="" className="lake" fetchPriority="high" />
+        <div className="water" />
+      </div>
       <canvas />
     </div>
   );

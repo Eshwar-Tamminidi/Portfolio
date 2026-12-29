@@ -86,7 +86,7 @@ export function clockReveal(hero: HTMLElement) {
       const size = 0.065 + 0.935 * settle(u) + 0.045 * Math.sin(pi * u) * u;
       style.transform = `translate3d(${x / scale}px,${y / scale}px,0) rotate(${(fraction - 0.45) * 32 * remaining}deg) scale(${size})`;
     }
-    veil.style.opacity = String(1 - smooth(timing.revealSky, timing.finish, t));
+    veil.style.opacity = String(1 - smooth(timing.revealLake, timing.finish, t));
     if (control) {
       control.style.opacity = String(1 - smooth(timing.revealNav - 250, timing.revealNav, t));
       control.hidden = t >= timing.revealNav;
