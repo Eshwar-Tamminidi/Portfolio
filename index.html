@@ -3,21 +3,10 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#040915" />
   <style>
     html { background: #040915 }
-    #root:empty::before {
-      content: "";
-      position: fixed;
-      inset: 0 0 auto;
-      height: 3px;
-      background: linear-gradient(90deg, transparent, #8cbfff, transparent);
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      #root:empty::before { animation: load 1s infinite ease-in-out }
-      @keyframes load { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
-    }
   </style>
   <link rel="icon" href="/e.svg" type="image/svg+xml" />
   <link rel="preload" as="image" href="/assets/portrait.webp" />

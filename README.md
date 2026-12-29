@@ -22,14 +22,16 @@ On desktop, the on-screen keyboard is visible by default. Touch devices start wi
 
 ## Rendering
 
-The portrait in `src/components/ParticlePortrait.tsx` samples the transparent portrait into dots on a canvas. The dots animate on arrival and pointer interaction, then stop drawing when settled.
+On the first visit in a tab, the clock in `src/components/clockReveal.ts` moves the six letters of the actual heading from the hand into place. Skip with Escape, the Skip intro button or by scrolling. Replay intro starts the sequence again. The theme and motion settings persist locally. Reduced motion starts with a stationary hero.
 
-The hero loads its local WebGL module after the landscape decodes. Sphere normals and reflected and refracted light are calculated in the fragment shader. The renderer stops outside the viewport or in a hidden tab. CSS spheres provide a fallback. The motion control and the light or dark theme persist locally. Reduced motion is honored on initial load.
+`ParticlePortrait.tsx` drives the clock and particle flight from the same animation frame. `particleEngine.ts` samples the transparent WebP with tighter spacing around the face. The flying dots blend into a denser, stationary dot portrait over 600 ms. Completing or skipping the intro removes the animation canvas and leaves the dots visible. The stationary canvas only redraws when the theme or layout switches. Hovering, touching and scrolling have no effect on it. Adjust timings, dot counts and palettes in `animationConfig.ts`.
 
 ### Scroll journey
 
 The portfolio uses native scrolling. `src/journey/Journey.tsx` measures the sections and maps their anchor positions to a single reversible flight. Change the control points in `route.ts` to adjust the path and camera angles. The opening lake leads to a forested inlet, a passage under the aurora, a mountain valley, a summit above the clouds and a descent to the open sea.
 
-A Web Worker builds the terrain once. The WebGL 2 renderer draws a reflected view into a smaller buffer and samples it on the water. It redraws when the scroll position or viewport changes. A Canvas 2D renderer projects the same elevation data when WebGL 2 is disabled. Turning motion off keeps the original lake still and skips terrain generation.
+A Web Worker builds the terrain on first scroll. The WebGL 2 renderer draws a reflected view into a smaller buffer and samples it on the water. It redraws when the scroll position or viewport changes. A Canvas 2D renderer projects the same elevation data when WebGL 2 is disabled. Turning motion off keeps the original lake still and skips terrain generation.
 
-The worker groups terrain and trees into patches. Each frame draws only the patches within the camera or reflection view. On touch devices and narrow screens the landscape uses a smaller drawing buffer during scrolling, then returns to its normal resolution after 180 ms of inactivity. Rapid scrolling in either direction switches to a lower-resolution view using a second set of terrain indices and simpler pine silhouettes. The camera and water reflection follow the same route at every speed. The glass temporarily uses a tint in place of backdrop blur, and card entrances that start during a flick use shorter timings.
+The worker groups terrain and trees into patches. Each frame draws only the patches within the camera or reflection view. Touch devices and narrow screens use a smaller terrain mesh. A fast swipe holds the background still. As the swipe slows, the landscape eases toward the current section at up to about 30 frames per second. During camera movement, the renderer uses a smaller drawing buffer, coarser terrain and simpler pine silhouettes. Full detail returns when the camera and scroll have settled.
+
+On mobile, native proximity snapping helps a flick stop near a chapter heading. Sections fade in once and stay visible on subsequent visits. Turning motion off also disables snapping.

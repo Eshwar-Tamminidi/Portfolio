@@ -123,6 +123,7 @@ export function createRenderer(
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   // Batch adjacent visible patches into a single draw call per mesh.
+  const patches = terrain.patches;
   const visible: Terrain['patches'] = [];
   function drawPatches(forest: boolean, fast: boolean) {
     gl.uniform1i(land.uniforms.pine, forest ? 1 : 0);
@@ -214,13 +215,13 @@ export function createRenderer(
       gl.viewport(0, 0, reflect ? rw : w, reflect ? rh : h);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       visible.length = 0;
-      patches: for (const patch of terrain.patches) {
+      cull: for (const patch of patches) {
         if (patch.far < z - 30 || patch.near > z + 134) continue;
         for (const [a, b, c] of planes) {
           const px = a > 0 ? patch.right : patch.left;
           const py = b * mirror > 0 ? patch.top * mirror : 0;
           const pz = c > 0 ? patch.far : patch.near;
-          if (a * (px - x) + b * (py - y) + c * (pz - z) < -0.001) continue patches;
+          if (a * (px - x) + b * (py - y) + c * (pz - z) < -0.001) continue cull;
         }
         visible.push(patch);
       }

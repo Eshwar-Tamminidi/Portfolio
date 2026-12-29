@@ -56,9 +56,12 @@ function height(x: number, z: number) {
   return Math.max(-1.5, Math.min(distance * 0.76, 0)) - 0.45 + coast * (base * mass + roughness);
 }
 
-const columns = 289,
-  rows = 1371,
-  spacing = 0.4;
+// Cover the same route with fewer samples on phones. Keep both dimensions
+// aligned to whole cells for the two-step mesh used while scrolling.
+const compact = self.name === 'compact';
+const columns = compact ? 193 : 289,
+  rows = compact ? 913 : 1371,
+  spacing = 548 / (rows - 1);
 const vertices = new Float32Array(columns * rows * 3);
 // Both index sets reference the very same height samples. Keep them in one
 // buffer so changing scroll speed never uploads or rebuilds a mesh.
